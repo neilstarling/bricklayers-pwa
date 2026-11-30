@@ -1,0 +1,824 @@
+/**
+ * BrickMate UK - Main PWA Application Logic
+ *
+ * Wires the pure calculation module (Calculators), the persistence layer (DB)
+ * and the device sensors (Sensors) to the UI.
+/** Wall construction presets for the quote estimator */
+const WALL_PRESETS = [
+  { id: 'half-brick', label: 'Half Brick', sub: 'Single skin, 60/m²' },
+  { id: 'one-brick', label: 'One Brick', sub: 'Solid, 120/m²' },
+  { id: 'cavity', label: 'Cavity', sub: 'Block inner leaf' },
+];
+
+/** Photo tags offered on the camera tab */
+const PHOTO_TAGS = ['General', 'Before', 'After', 'Defect', 'Materials'];
+
+/** Story-pole course tags */
+const GAUGE_TAGS = ['DPC', 'Lintel', 'Cill', 'Opening'];
+
+/** Currently selected wall preset */
+let currentPreset = 'half-brick';
+/** Currently selected photo tag */
+let currentTag = 'General';
+/** Currently selected story-pole course tag */
+let currentGaugeTag = null;
+/** Latest gauge result, kept so course rows can be tagged */
+let currentGauge = null;
+let currentDayRate = 8;
+31 | let currentMaterialCostMultiplier = 1;
+
+  // --- Initialise persistence ---
+  try {
+    await window.DB.openDB();
+  } catch (e) {
+    console.error('[App] Failed to initialise database:', e);
+    showToast('Storage unavailable - data will not be saved', 'error');
+  }
+
+  // --- Register service worker ---
+  // Service workers require an http(s) origin, so opening the app straight
+  // from the filesystem (file://) must be handled gracefully.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('[App] SW registered:', reg.scope))
+      .catch(err => console.warn('[App] SW registration failed:', err));
+  } else if (!location.protocol.startsWith('http')) {
+    console.info('[App] Service worker unavailable over ' + location.protocol +
+      ' - serve the folder over http to enable offline mode.');
+  }
+
+  initNavigation();
+  initPresets();
+  initQuoteTab();
+  initToolsTab();
+  initGaugeTab();
+  initPhotoTab();
+  initJobsTab();
+
+  // Load persisted data
+  await Promise.all([loadJobs(), loadPhotos(), loadDaywork()]);
+  loadWeather();
+67 |   loadWeather();
+68 |   // Initialize Settings form handling
+69 |   const saveSettingsBtn = document.getElementById('btn-save-settings');
+70 |   if (saveSettingsBtn) {
+71 |     saveSettingsBtn.addEventListener('click', async () => {
+72 |       const dayRateInput = document.getElementById('day-rate-input');
+73 |       const materialCostInput = document.getElementById('material-cost-multiplier');
+74 |       const dayRate = parseFloat(dayRateInput.value);
+75 |       const materialCostMultiplier = parseFloat(materialCostInput.value);
+76 |       if (isNaN(dayRate) || isNaN(materialCostMultiplier)) {
+77 |         alert('Please enter valid numbers for day rate and material cost multiplier.');
+78 |         return;
+79 |       }
+80 |       currentDayRate = dayRate;
+81 |       currentMaterialCostMultiplier = materialCostMultiplier;
+82 |       await setSetting('rateCard', { dayRate, materialCostMultiplier });
+83 |       alert('Settings saved successfully.');
+84 |     });
+85 | }
+86 | });
+});
+
+/* ------------------------------------------------------------------ */
+/* Navigation                                                          */
+/* ------------------------------------------------------------------ */
+
+function initNavigation() {
+  const navTabs = document.querySelectorAll('.nav-tab');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+
+  navTabs.forEach(tab => {
+    tab.addEventListener('click', () => activateTab(tab.getAttribute('data-tab')));
+  });
+
+  function activateTab(targetId) {
+    navTabs.forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === targetId));
+    tabPanels.forEach(p => p.classList.toggle('active', p.id === targetId));
+
+    // Stop the level sensor when leaving the tools tab
+    if (targetId !== 'tab-tools') {
+      window.Sensors.stopLevel();
+      setLevelRunningUI(false);
+    } else {
+      // Try to start straight away. This succeeds without a user gesture on
+      // most devices; iOS needs the explicit "Start level" button, which
+      // calls requestOrientationPermission() from a tap.
+      ensureLevelRunning();
+    }
+    // Release the camera when leaving the photos tab
+    if (targetId !== 'tab-photos') {
+      stopCameraUI();
+    }
+  }
+
+  // Deep link support for manifest shortcuts (#tab-quote etc.)
+  const initial = window.location.hash.replace('#', '');
+  if (initial && document.getElementById(initial)) {
+    activateTab(initial);
+  }
+}
+
+function stopCameraUI() {
+  window.Sensors.stopCamera();
+  const video = document.getElementById('camera-view');
+  const takeBtn = document.getElementById('btn-take-photo');
+  if (video) video.classList.add('hidden');
+  if (takeBtn) takeBtn.classList.add('hidden');
+}
+
+/* ------------------------------------------------------------------ */
+/* Quote tab                                                           */
+/* ------------------------------------------------------------------ */
+
+function initPresets() {
+  const grid = document.getElementById('presets');
+  if (!grid) return;
+
+  grid.innerHTML = WALL_PRESETS.map(p => `
+    <button type="button" class="preset-btn${p.id === currentPreset ? ' active' : ''}" data-preset="${p.id}">
+      <div>${p.label}</div>
+      <div class="text-sm text-muted">${p.sub}</div>
+    </button>
+  `).join('');
+
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-preset]');
+    if (!btn) return;
+    currentPreset = btn.getAttribute('data-preset');
+    grid.querySelectorAll('[data-preset]').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-preset') === currentPreset);
+    });
+  });
+}
+
+function initQuoteTab() {
+  const form = document.getElementById('quote-form');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const lengthM = parseFloat(document.getElementById('wall-length').value);
+    const heightM = parseFloat(document.getElementById('wall-height').value);
+    const openingsM2 = parseFloat(document.getElementById('openings').value) || 0;
+    const wastagePct = parseFloat(document.getElementById('wastage').value) || 0;
+    const mortarMix = document.getElementById('mortar-ratio').value;
+
+    if (!lengthM || lengthM <= 0 || !heightM || heightM <= 0) {
+      showToast('Enter a valid wall length and height', 'error');
+      return;
+    }
+    if (openingsM2 < 0) {
+      showToast('Openings cannot be negative', 'error');
+      return;
+    }
+
+    const quote = window.Calculators.calculateQuote({
+      lengthM,
+      heightM,
+      openingsM2,
+      wastagePct,
+      mortarMix,
+      preset: currentPreset,
+    });
+
+    const labourDays = window.Calculators.estimateLabourDays({
+      bricks: quote.bricks,
+      areaM2: quote.wallArea,
+      labourMode: 'perM2', dayRate: currentDayRate,
+    });
+
+    renderQuote(quote, labourDays);
+  });
+}
+
+function renderQuote(q, labourDays) {
+  const output = document.getElementById('quote-output');
+  if (!output) return;
+
+  const presetLabel = (WALL_PRESETS.find(p => p.id === q.preset) || {}).label || q.preset;
+  const mixLabel = (window.Calculators.MORTAR_MIXES[q.mortarMix] || {}).label || q.mortarMix;
+
+  const rows = [
+    ['Net wall area', `${q.netAreaM2} m²`],
+    ['Construction', presetLabel],
+    ['Bricks (incl. ' + q.wastagePct + '% wastage)', `${q.bricks} bricks`],
+    ['Brick packs', `${q.packs} pack(s)`],
+  ];
+
+  if (q.blocks > 0) {
+    rows.push(['Inner leaf blocks', `${q.blocks} blocks`]);
+  }
+
+  rows.push(
+    ['Mortar volume', `${q.mortarVolumeM3} m³`],
+    ['Mortar mix', `${q.mortarMix} - ${mixLabel}`],
+    ['Cement', `${q.cementBags} bag(s) - ${q.cementKg} kg`],
+    ['Sand', `${q.sandJumboBags} jumbo bag(s) - ${q.sandKg} kg`],
+  );
+
+  if (q.wallTies > 0) {
+    rows.push(['Wall ties', `${q.wallTies}`]);
+  }
+
+  rows.push(
+    ['DPC', `${q.dpcRolls} roll(s) - ${q.dpcRollLength} m`],
+    ['Estimated labour', `${labourDays} day(s)`]
+  );
+
+  output.innerHTML = `
+    <div class="card-header">
+      <div class="card-title">Material Take-off</div>
+      <span class="badge badge-success">${escapeHtml(presetLabel)}</span>
+    </div>
+    ${rows.map(([label, value]) => `
+      <div class="quote-line">
+        <span class="quote-line-label">${escapeHtml(label)}</span>
+        <span class="quote-line-value">${escapeHtml(String(value))}</span>
+      </div>
+    `).join('')}
+    <div class="quote-total">
+      <span>Total bricks</span>
+      <span class="quote-line-value">${q.bricks}</span>
+    </div>
+    <div class="quote-actions">
+      <button type="button" class="btn btn-secondary" id="btn-save-job">Save as Job</button>
+      <button type="button" class="btn btn-secondary" id="btn-print-quote">Print</button>
+    </div>
+  `;
+  output.classList.remove('hidden');
+
+  document.getElementById('btn-save-job')?.addEventListener('click', async () => {
+    const name = window.prompt('Job name:', `Brickwork ${new Date().toLocaleDateString('en-GB')}`);
+    if (!name) return;
+    try {
+      await window.DB.saveJob({
+        name,
+        date: new Date().toISOString(),
+        status: 'Active',
+        details: { ...q, labourDays },
+      });
+      showToast('Job saved', 'success');
+      loadJobs();
+    } catch (e) {
+      showToast('Could not save job', 'error');
+    }
+  });
+
+  document.getElementById('btn-print-quote')?.addEventListener('click', () => window.print());
+}
+
+/**
+ * Start the spirit level if the device allows it without a user gesture.
+ * iOS requires requestPermission() to be called from a tap, so the
+ * "Start level" button remains the fallback there.
+ */
+async function ensureLevelRunning() {
+  const btn = document.getElementById('btn-start-level');
+  if (btn?.dataset.running === 'true') return;
+
+  const granted = await window.Sensors.requestOrientationPermission();
+  if (!granted) {
+    setLevelRunningUI(false);
+    return;
+  }
+  window.Sensors.startLevel();
+  setLevelRunningUI(true);
+}
+
+/** Reflect the level sensor's running state on the button */
+function setLevelRunningUI(running) {
+  const btn = document.getElementById('btn-start-level');
+  if (!btn) return;
+  btn.dataset.running = String(running);
+  btn.textContent = running ? 'Level running' : 'Start level';
+  btn.disabled = running;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tools tab - digital spirit level + weather                          */
+/* ------------------------------------------------------------------ */
+
+function initToolsTab() {
+  const btnStart = document.getElementById('btn-start-level');
+  const btnCalibrate = document.getElementById('btn-calibrate');
+  const btnVibe = document.getElementById('btn-toggle-vibe');
+  const btnAudio = document.getElementById('btn-toggle-audio');
+  const btnWeather = document.getElementById('btn-weather');
+
+  btnStart?.addEventListener('click', async () => {
+    const granted = await window.Sensors.requestOrientationPermission();
+    if (!granted) {
+      showToast('Motion sensor permission denied', 'error');
+      return;
+    }
+    window.Sensors.startLevel();
+    setLevelRunningUI(true);
+    showToast('Spirit level active', 'success');
+  });
+
+  btnCalibrate?.addEventListener('click', () => window.Sensors.calibrateLevel());
+
+  let vibeOn = false;
+  btnVibe?.addEventListener('click', () => {
+    vibeOn = !vibeOn;
+    window.Sensors.toggleVibration(vibeOn);
+    btnVibe.textContent = `Vibrate: ${vibeOn ? 'On' : 'Off'}`;
+  });
+
+  let audioOn = false;
+  btnAudio?.addEventListener('click', () => {
+    audioOn = !audioOn;
+    window.Sensors.toggleAudio(audioOn);
+    btnAudio.textContent = `Sound: ${audioOn ? 'On' : 'Off'}`;
+  });
+
+  btnWeather?.addEventListener('click', () => loadWeather(true));
+}
+
+async function loadWeather(manual = false) {
+  const banner = document.getElementById('weather-banner');
+  const detail = document.getElementById('weather-detail');
+  if (!banner) return;
+
+  const weather = await window.Sensors.getLocalWeather();
+  if (!weather) {
+    if (manual) showToast('Could not fetch local weather', 'error');
+    return;
+  }
+
+  const { label, icon } = weather.condition;
+  const temp = typeof weather.tempC === 'number' ? `${Math.round(weather.tempC)}°C` : '--';
+  const min = typeof weather.minTempC === 'number' ? `${Math.round(weather.minTempC)}°C` : '--';
+
+  let severity = 'clear';
+  let message = `${label} - good working conditions`;
+  if (weather.frostRisk) {
+    severity = 'danger';
+    message = `Frost risk (min ${min}) - protect fresh work, mortar will not set`;
+  } else if (weather.rainRisk) {
+    severity = 'warning';
+    message = 'Rain - cover fresh work and protect openings';
+  } else if (weather.highWind) {
+    severity = 'warning';
+    message = 'High wind - secure scaffold and loose materials';
+  }
+
+  banner.className = `weather-banner ${severity}`;
+  banner.innerHTML = `
+    <span class="weather-icon">${icon}</span>
+    <span>${escapeHtml(message)}</span>
+  `;
+  banner.classList.remove('hidden');
+
+  if (detail) {
+    detail.innerHTML = `
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="result-label">Now</div>
+          <div class="result-value">${temp}</div>
+          <div class="result-unit">${escapeHtml(label)}</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Overnight min</div>
+          <div class="result-value">${min}</div>
+          <div class="result-unit">Frost check</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Wind</div>
+          <div class="result-value">${typeof weather.windKph === 'number' ? Math.round(weather.windKph) : '--'}</div>
+          <div class="result-unit">km/h</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Rainfall</div>
+          <div class="result-value">${typeof weather.precipitationMm === 'number' ? weather.precipitationMm.toFixed(1) : '--'}</div>
+          <div class="result-unit">mm</div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Gauge tab - story pole                                              */
+/* ------------------------------------------------------------------ */
+
+function initGaugeTab() {
+  const form = document.getElementById('gauge-form');
+  const tagGrid = document.getElementById('gauge-tags');
+  const chart = document.getElementById('story-pole-chart');
+  if (!form) return;
+
+  if (tagGrid) {
+    tagGrid.innerHTML = GAUGE_TAGS.map(t => `
+      <button type="button" class="tag-btn" data-tag="${t}">${t}</button>
+    `).join('');
+
+    tagGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tag]');
+      if (!btn) return;
+      const tag = btn.getAttribute('data-tag');
+      currentGaugeTag = currentGaugeTag === tag ? null : tag;
+      tagGrid.querySelectorAll('[data-tag]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tag') === currentGaugeTag);
+      });
+      showToast(currentGaugeTag ? `Tap a course to tag it ${currentGaugeTag}` : 'Course tagging off');
+    });
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const targetHeightMm = parseFloat(document.getElementById('gauge-height').value);
+    const brickHeightMm = parseFloat(document.getElementById('brick-height').value);
+    const jointThicknessMm = parseFloat(document.getElementById('joint-thickness').value);
+
+    if (!targetHeightMm || targetHeightMm <= 0 || !brickHeightMm || brickHeightMm <= 0) {
+      showToast('Enter a valid height and brick size', 'error');
+      return;
+    }
+
+    currentGauge = window.Calculators.calculateGauge({
+      targetHeightMm,
+      brickHeightMm,
+      jointThicknessMm: jointThicknessMm > 0 ? jointThicknessMm : 10,
+    });
+
+    renderGauge(currentGauge);
+  });
+
+  chart?.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-course]');
+    if (!row || !currentGauge) return;
+
+    const index = parseInt(row.getAttribute('data-course'), 10);
+    const course = currentGauge.courses[index];
+    if (!course) return;
+
+    if (currentGaugeTag) {
+      course.tag = course.tag === currentGaugeTag ? null : currentGaugeTag;
+      course.marked = !!course.tag;
+    } else {
+      course.marked = !course.marked;
+    }
+    renderGauge(currentGauge);
+  });
+}
+
+function renderGauge(gauge) {
+  const output = document.getElementById('gauge-output');
+  const chart = document.getElementById('story-pole-chart');
+  if (!chart) return;
+
+  if (output) {
+    const tolerance = gauge.jointWithinTolerance
+      ? '<span class="badge badge-success">Within tolerance</span>'
+      : '<span class="badge badge-warning">Outside tolerance</span>';
+
+    output.innerHTML = `
+      <div class="card-header">
+        <div class="card-title">Story Pole</div>
+        ${tolerance}
+      </div>
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="result-label">Courses</div>
+          <div class="result-value">${gauge.totalCourses}</div>
+          <div class="result-unit">No. of bricks high</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Bed joint</div>
+          <div class="result-value">${gauge.adjustedJointMm}</div>
+          <div class="result-unit">mm adjusted</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Nominal course</div>
+          <div class="result-value">${gauge.courseHeightMm}</div>
+          <div class="result-unit">mm brick + joint</div>
+        </div>
+        <div class="result-item">
+          <div class="result-label">Achieved height</div>
+          <div class="result-value">${gauge.actualTotalHeightMm}</div>
+          <div class="result-unit">mm target ${gauge.targetHeightMm}</div>
+        </div>
+      </div>
+    `;
+    output.classList.remove('hidden');
+  }
+
+  chart.innerHTML = gauge.courses.map((c, i) => `
+    <div class="course-row${c.marked ? ' marked' : ''}" data-course="${i}">
+      <span class="course-number">Course ${c.number}</span>
+      <span class="course-height">${c.topHeightMm} mm</span>
+      ${c.tag ? `<span class="course-tag">${escapeHtml(c.tag)}</span>` : ''}
+    </div>
+  `).join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Photos tab                                                          */
+/* ------------------------------------------------------------------ */
+
+function initPhotoTab() {
+  const tagGrid = document.getElementById('photo-tags');
+  const btnStart = document.getElementById('btn-start-camera');
+  const btnTake = document.getElementById('btn-take-photo');
+  const video = document.getElementById('camera-view');
+
+  if (tagGrid) {
+    tagGrid.innerHTML = PHOTO_TAGS.map(t => `
+      <button type="button" class="tag-btn${t === currentTag ? ' active' : ''}" data-tag="${t}">${t}</button>
+    `).join('');
+
+    tagGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tag]');
+      if (!btn) return;
+      currentTag = btn.getAttribute('data-tag');
+      tagGrid.querySelectorAll('[data-tag]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tag') === currentTag);
+      });
+    });
+  }
+
+  btnStart?.addEventListener('click', async () => {
+    await window.Sensors.initCamera();
+    if (video && video.srcObject) {
+      video.classList.remove('hidden');
+      btnTake?.classList.remove('hidden');
+      btnStart.textContent = 'Camera on';
+    }
+  });
+
+  btnTake?.addEventListener('click', async () => {
+    const data = window.Sensors.takePhoto(currentTag);
+    if (!data) {
+      showToast('No camera image available', 'error');
+      return;
+    }
+    try {
+      await window.DB.savePhoto({
+        data,
+        tag: currentTag,
+        note: currentTag,
+        date: new Date().toISOString(),
+      });
+      showToast('Photo saved', 'success');
+      loadPhotos();
+    } catch (e) {
+      showToast('Could not save photo', 'error');
+    }
+  });
+}
+
+async function loadPhotos() {
+  const grid = document.getElementById('photo-grid');
+  if (!grid) return;
+
+  let photos = [];
+  try {
+    photos = await window.DB.getPhotos();
+  } catch (e) {
+    console.error('[App] Failed to load photos:', e);
+  }
+
+  if (photos.length === 0) {
+    grid.innerHTML = '<p class="text-muted text-center" style="grid-column:1/-1;">No photos stored yet.</p>';
+    return;
+  }
+
+  // Newest first
+  photos.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  grid.innerHTML = photos.map(p => `
+    <div class="photo-thumb" data-id="${escapeHtml(p.id)}">
+      <img src="${p.data}" alt="${escapeHtml(p.note || 'Site photo')}" />
+      <div class="photo-thumb-label">${escapeHtml(p.note || p.tag || 'Photo')}</div>
+      <button type="button" class="btn btn-danger btn-sm" style="position:absolute;top:4px;right:4px;" data-delete="${escapeHtml(p.id)}">✕</button>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('[data-delete]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-delete');
+      try {
+        await window.DB.deletePhoto(id);
+        showToast('Photo deleted', 'success');
+        loadPhotos();
+      } catch (err) {
+        showToast('Could not delete photo', 'error');
+      }
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Jobs tab - jobs, daywork, backup                                    */
+/* ------------------------------------------------------------------ */
+
+function initJobsTab() {
+  const dayworkForm = document.getElementById('daywork-form');
+  const dateInput = document.getElementById('daywork-date');
+  const btnExport = document.getElementById('btn-export');
+  const btnImport = document.getElementById('btn-import');
+  const importFile = document.getElementById('import-file');
+
+  if (dateInput) {
+    dateInput.value = new Date().toISOString().slice(0, 10);
+  }
+
+  dayworkForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const desc = document.getElementById('daywork-desc').value.trim();
+    const cost = parseFloat(document.getElementById('daywork-cost').value);
+    const date = document.getElementById('daywork-date').value;
+
+    if (!desc || Number.isNaN(cost)) {
+      showToast('Enter a description and cost', 'error');
+      return;
+    }
+
+    try {
+      await window.DB.saveDaywork({
+        desc,
+        cost,
+        date: date ? new Date(date).toISOString() : new Date().toISOString(),
+      });
+      dayworkForm.reset();
+      if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
+      showToast('Daywork logged', 'success');
+      loadDaywork();
+    } catch (err) {
+      showToast('Could not save daywork', 'error');
+    }
+  });
+
+  btnExport?.addEventListener('click', async () => {
+    try {
+      const data = await window.DB.exportAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `brickmate-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Data exported', 'success');
+    } catch (e) {
+      showToast('Export failed', 'error');
+    }
+  });
+
+  btnImport?.addEventListener('click', () => importFile?.click());
+
+  importFile?.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!window.confirm('Importing will replace all current data. Continue?')) return;
+      const result = await window.DB.importAll(data);
+      showToast(`Imported ${result.counts.jobs} job(s), ${result.counts.photos} photo(s)`, 'success');
+      await Promise.all([loadJobs(), loadPhotos(), loadDaywork()]);
+    } catch (err) {
+      console.error('[App] Import failed:', err);
+      showToast('Import failed - invalid backup file', 'error');
+    } finally {
+      importFile.value = '';
+    }
+  });
+}
+
+async function loadJobs() {
+  const list = document.getElementById('jobs-list');
+  if (!list) return;
+
+  let jobs = [];
+  try {
+    jobs = await window.DB.getJobs();
+  } catch (e) {
+    console.error('[App] Failed to load jobs:', e);
+  }
+
+  if (jobs.length === 0) {
+    list.innerHTML = '<p class="text-muted">No saved jobs. Generate a quote and choose "Save as Job".</p>';
+    return;
+  }
+
+  jobs.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  list.innerHTML = jobs.map(job => {
+    const d = job.details || {};
+    const meta = [
+      `${d.netAreaM2 ?? '--'} m²`,
+      `${d.bricks ?? '--'} bricks`,
+      d.labourDays ? `${d.labourDays} day(s)` : null,
+    ].filter(Boolean).join(' - ');
+
+    return `
+      <div class="job-card" data-id="${escapeHtml(job.id)}">
+        <div class="job-card-header">
+          <div>
+            <div class="job-name">${escapeHtml(job.name)}</div>
+            <div class="job-meta">${new Date(job.date).toLocaleDateString('en-GB')} - ${escapeHtml(meta)}</div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" data-delete-job="${escapeHtml(job.id)}">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  list.querySelectorAll('[data-delete-job]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-delete-job');
+      try {
+        await window.DB.deleteJob(id);
+        showToast('Job deleted', 'success');
+        loadJobs();
+      } catch (e) {
+        showToast('Could not delete job', 'error');
+      }
+    });
+  });
+}
+
+async function loadDaywork() {
+  const list = document.getElementById('daywork-list');
+  if (!list) return;
+
+  let entries = [];
+  try {
+    entries = await window.DB.getDaywork();
+  } catch (e) {
+    console.error('[App] Failed to load daywork:', e);
+  }
+
+  if (entries.length === 0) {
+    list.innerHTML = '<p class="text-muted">No daywork logged yet.</p>';
+    return;
+  }
+
+  entries.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  list.innerHTML = entries.map(entry => `
+    <div class="daywork-entry" data-id="${escapeHtml(entry.id)}">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="daywork-desc">${escapeHtml(entry.desc)}</div>
+          <div class="daywork-meta">${new Date(entry.date).toLocaleDateString('en-GB')}</div>
+        </div>
+        <div class="job-value">£${Number(entry.cost).toFixed(2)}</div>
+        <button type="button" class="btn btn-danger btn-sm" data-delete-daywork="${escapeHtml(entry.id)}">✕</button>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('[data-delete-daywork]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-delete-daywork');
+      try {
+        await window.DB.deleteDaywork(id);
+        showToast('Entry deleted', 'success');
+        loadDaywork();
+      } catch (e) {
+        showToast('Could not delete entry', 'error');
+      }
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared helpers                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Escape user supplied text before inserting it into the DOM.
+ * Uses unicode escapes so the replacements survive any file transport.
+ */
+function escapeHtml(value) {
+  const HTML_ESCAPES = {
+    '&': '\u0026',
+    '<': '\u003C',
+    '>': '\u003E',
+    '"': '\u0022',
+    "'": '\u0027',
+  };
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+}
+
+/** Show a transient toast message */
+function showToast(message, type = 'info') {
+  let toast = document.querySelector('.toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.className = `toast show ${type}`;
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => toast.classList.remove('show'), 3000);
+}

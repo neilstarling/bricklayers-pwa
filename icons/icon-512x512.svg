@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="BrickMate UK">
+  <rect width="512" height="512" rx="96" fill="#121417"/>
+  <g fill="#F59E0B">
+    <rect x="72" y="150" width="368" height="58" rx="8"/>
+    <rect x="72" y="227" width="176" height="58" rx="8"/>
+    <rect x="264" y="227" width="176" height="58" rx="8"/>
+    <rect x="72" y="304" width="368" height="58" rx="8"/>
+  </g>
+  <g fill="#d97706">
+    <rect x="72" y="381" width="176" height="58" rx="8"/>
+    <rect x="264" y="381" width="176" height="58" rx="8"/>
+  </g>
+  <rect x="72" y="112" width="368" height="16" rx="8" fill="#F59E0B"/>
+</svg>

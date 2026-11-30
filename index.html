@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>BrickMate UK - Bricklayer Field & Quoting PWA</title>
+  <meta name="description" content="Offline-first quoting, calculators and site tools for UK bricklayers." />
+  <meta name="theme-color" content="#F59E0B" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192x192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192x192.png" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      BrickMate UK
+    </div>
+  </header>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-tab active" data-tab="tab-quote" aria-label="Quote">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+      Quote
+    </button>
+    <button class="nav-tab" data-tab="tab-tools" aria-label="Tools">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0 5 5L16 17l-3 3-4-4 3-3z"/><path d="M9 15l-4 4"/></svg>
+      Tools
+    </button>
+    <button class="nav-tab" data-tab="tab-gauge" aria-label="Gauge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M7 12h10M9 9v6"/></svg>
+      Gauge
+    </button>
+    <button class="nav-tab" data-tab="tab-photos" aria-label="Photos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Photos
+    </button>
+    <button class="nav-tab" data-tab="tab-jobs" aria-label="Jobs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+      Jobs
+    </button>
+  </nav>
+
+  <!-- Main Content Area -->
+  <main class="app-container">
+    <!-- Site weather alert (frost / rain / wind warnings for bricklaying) -->
+    <div id="weather-banner" class="weather-banner hidden" role="status"></div>
+
+    <!-- Tab: Driveway Quote & Material Estimator -->
+    <section id="tab-quote" class="tab-panel active" aria-label="Driveway Quote and Material Estimator">
+      <h2 class="card-title">Driveway Quote & Material Estimator</h2>
+      <p class="form-hint">UK Metric Brickwork Standards</p>
+
+      <div class="section-title">Wall construction</div>
+      <div class="preset-grid" id="presets"></div>
+
+      <form id="quote-form" novalidate>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="wall-length">Wall length (m)</label>
+            <input type="number" id="wall-length" step="0.01" inputmode="decimal" placeholder="e.g. 10.0" required />
+<button class="nav-tab" data-tab="tab-settings" aria-label="Settings">Settings</button>
+          </div>
+          <div class="form-group">
+            <label for="wall-height">Wall height (m)</label>
+            <input type="number" id="wall-height" step="0.01" inputmode="decimal" placeholder="e.g. 2.1" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="openings">Openings (m²)</label>
+            <input type="number" id="openings" step="0.01" inputmode="decimal" value="0" />
+          </div>
+          <div class="form-group">
+            <label for="wastage">Wastage (%)</label>
+            <input type="number" id="wastage" step="0.1" inputmode="decimal" value="7.5" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="mortar-ratio">Mortar mix ratio</label>
+          <select id="mortar-ratio" required>
+            <option value="4:1">4:1 general / facing</option>
+            <option value="3:1">3:1 severe exposure / below DPC</option>
+            <option value="5:1">5:1 internal</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Generate Quote</button>
+      </form>
+
+      <div id="quote-output" class="quote-output hidden"></div>
+    </section>
+
+    <!-- Tab: Digital Spirit Level & Site Tools -->
+    <section id="tab-tools" class="tab-panel" aria-label="Digital Spirit Level and Site Tools">
+      <h2 class="card-title">Digital Spirit Level</h2>
+      <p class="form-hint">Device sensors, pitch and roll feedback</p>
+
+      <div class="level-display">
+        <div class="level-ring outer"></div>
+        <div class="level-ring middle"></div>
+        <div class="level-ring inner"></div>
+        <div class="level-crosshair-x"></div>
+        <div class="level-crosshair-y"></div>
+        <div class="level-bubble" id="level-bubble"></div>
+      </div>
+
+      <div class="level-readout">
+        <div class="level-value" id="level-value">0.0°</div>
+        <div class="level-sub" id="level-sub">Level</div>
+        <div class="level-fall" id="level-fall">Fall: 0.0 mm/m</div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btn-start-level" class="btn btn-primary" style="flex:1;">Start level</button>
+        <button id="btn-calibrate" class="btn btn-secondary" style="flex:1;">Calibrate</button>
+      </div>
+      <div class="flex gap-2 mt-2">
+        <button id="btn-toggle-vibe" class="btn btn-secondary" style="flex:1;">Vibrate: Off</button>
+        <button id="btn-toggle-audio" class="btn btn-secondary" style="flex:1;">Sound: Off</button>
+      </div>
+
+      <div class="section-title">Site weather</div>
+      <button id="btn-weather" class="btn btn-secondary btn-full">Refresh local weather</button>
+      <div id="weather-detail" class="mt-4"></div>
+    </section>
+
+    <!-- Tab: Gauge & Story-Pole Calculator -->
+    <section id="tab-gauge" class="tab-panel" aria-label="Gauge and Story-Pole Calculator">
+      <h2 class="card-title">Gauge & Story-Pole Calculator</h2>
+      <p class="form-hint">On-site setting-out maths</p>
+
+      <form id="gauge-form" novalidate>
+        <div class="form-group">
+          <label for="gauge-height">Target wall height (mm)</label>
+          <input type="number" id="gauge-height" step="1" inputmode="numeric" value="2250" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="brick-height">Brick height (mm)</label>
+            <input type="number" id="brick-height" step="0.5" value="65" required />
+          </div>
+          <div class="form-group">
+            <label for="joint-thickness">Nominal bed joint (mm)</label>
+            <input type="number" id="joint-thickness" step="0.5" value="10" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Calculate Story Pole</button>
+      </form>
+
+      <div id="gauge-output" class="hidden mt-4"></div>
+
+      <div class="section-title">Tag a course</div>
+      <div class="tag-selector" id="gauge-tags"></div>
+      <div class="story-pole-chart mt-2" id="story-pole-chart"></div>
+    </section>
+
+    <!-- Tab: Site Photos -->
+    <section id="tab-photos" class="tab-panel" aria-label="Site Photos and Camera">
+      <h2 class="card-title">Site Photos</h2>
+      <p class="form-hint">Capture and tag job photos</p>
+
+      <video id="camera-view" class="camera-preview hidden" autoplay playsinline muted></video>
+      <div class="flex gap-2 mt-2">
+        <button id="btn-start-camera" class="btn btn-primary" style="flex:1;">Start camera</button>
+        <button id="btn-take-photo" class="btn btn-secondary hidden" style="flex:1;">Capture photo</button>
+      </div>
+
+      <div class="section-title">Photo tag</div>
+      <div class="tag-selector" id="photo-tags"></div>
+
+      <div class="photo-grid mt-4" id="photo-grid"></div>
+    </section>
+
+    <!-- Tab: Active Jobs & Daywork Log -->
+    <section id="tab-jobs" class="tab-panel" aria-label="Active Jobs and Daywork Log">
+      <h2 class="card-title">Active Jobs</h2>
+      <div id="jobs-list"></div>
+
+      <div class="section-title">Daywork log</div>
+      <form id="daywork-form" novalidate>
+        <div class="form-group">
+          <input type="text" id="daywork-desc" placeholder="Description (e.g. extra footing course)" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <input type="number" id="daywork-cost" step="0.01" inputmode="decimal" placeholder="Cost (£)" required />
+          </div>
+          <div class="form-group">
+            <input type="date" id="daywork-date" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-full">Log entry</button>
+      </form>
+      <div id="daywork-list" class="mt-4"></div>
+
+      <div class="section-title">Backup</div>
+      <div class="flex gap-2">
+        <button id="btn-export" class="btn btn-secondary" style="flex:1;">Export data</button>
+        <button id="btn-import" class="btn btn-secondary" style="flex:1;">Import data</button>
+      </div>
+</section>\n
+     <!-- Tab: Settings -->\n
+     <section id="tab-settings" class="tab-panel" aria-label="Settings">\n
+       <h2 class="card-title">Settings</h2>\n
+       <p class="form-hint">Configure day rate and material cost multiplier</p>\n
+       <form id="settings-form" novalidate>\n
+         <div class="form-row">\n
+           <div class="form-group">\n
+             <label for="day-rate-input">Day rate (hours per day)</label>\n
+             <input type="number" id="day-rate-input" step="0.1" inputmode="numeric" placeholder="e.g. 8" required />\n
+           </div>\n
+           <div class="form-group">\n
+             <label for="material-cost-multiplier">Material cost multiplier</label>\n
+             <input type="number" id="material-cost-multiplier" step="0.01" inputmode="numeric" placeholder="e.g. 1.0" required />\n
+           </div>
+         </div>
+         <button type="button" class="btn btn-secondary btn-full" id="btn-save-settings">Save Settings</button>
+       </form>
+     </section>\n
+</body>\n</html>
+</document>
+      <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+    </section>
+  </main>
+
+  <script src="js/db.js"></script>
+  <script src="js/calculators.js"></script>
+  <script src="js/sensors.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
