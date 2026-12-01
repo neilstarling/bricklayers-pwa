@@ -26,6 +26,8 @@ let currentTag = 'General';
 let currentGaugeTag = null;
 /** Latest gauge result, kept so course rows can be tagged */
 let currentGauge = null;
+/** Quote currently being edited from the jobs list */
+let editingJob = null;
 /** Default rate card used until the user saves settings */
 const DEFAULT_RATE_CARD = {
   brickCost: 0.50, brickSell: 0.85,
@@ -89,6 +91,8 @@ function initNavigation() {
   function activateTab(targetId) {
     navTabs.forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === targetId));
     tabPanels.forEach(p => p.classList.toggle('active', p.id === targetId));
+    const activeTab = [...navTabs].find(t => t.getAttribute('data-tab') === targetId);
+    activeTab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
 
     // Stop the level sensor when leaving the tools tab
     if (targetId !== 'tab-tools') {
@@ -168,14 +172,15 @@ function initQuoteTab() {
       return;
     }
 
-    const quote = window.Calculators.calculateQuote({
+    const quoteInputs = {
       lengthM,
       heightM,
       openingsM2,
       wastagePct,
       mortarMix,
       preset: currentPreset,
-    });
+    };
+    const quote = window.Calculators.calculateQuote(quoteInputs);
 
     const labourDays = window.Calculators.estimateLabourDays({
       bricks: quote.bricks,
@@ -183,11 +188,11 @@ function initQuoteTab() {
       labourMode: 'perM2',
     });
 
-    renderQuote(quote, labourDays);
+    renderQuote(quote, labourDays, quoteInputs);
   });
 }
 
-function renderQuote(q, labourDays) {
+function renderQuote(q, labourDays, quoteInputs) {
   const output = document.getElementById('quote-output');
   if (!output) return;
 
@@ -243,27 +248,41 @@ function renderQuote(q, labourDays) {
       <span class="quote-line-value">£${pricing.grossSell.toFixed(2)}</span>
     </div>
     <div class="quote-actions">
-      <button type="button" class="btn btn-secondary" id="btn-save-job">Save as Job</button>
+      <button type="button" class="btn btn-secondary" id="btn-save-job">${editingJob ? 'Update saved quote' : 'Save as Job'}</button>
       <button type="button" class="btn btn-secondary" id="btn-print-quote">Print</button>
     </div>
+    ${editingJob ? `
+      <p class="form-hint">Editing saved quote: ${escapeHtml(editingJob.name)}</p>
+      ${editingJob.legacyDimensions ? '<p class="form-hint">This older quote did not store wall dimensions. Its saved wall area is preserved; check the length and height above before updating.</p>' : ''}
+      <button type="button" class="btn btn-secondary btn-full mt-2" id="btn-cancel-edit">Cancel editing</button>
+    ` : ''}
   `;
   output.classList.remove('hidden');
 
   document.getElementById('btn-save-job')?.addEventListener('click', async () => {
-    const name = window.prompt('Job name:', `Brickwork ${new Date().toLocaleDateString('en-GB')}`);
+    const name = editingJob?.name || window.prompt('Job name:', `Brickwork ${new Date().toLocaleDateString('en-GB')}`);
     if (!name) return;
     try {
       await window.DB.saveJob({
+        ...(editingJob ? { id: editingJob.id, date: editingJob.date, createdAt: editingJob.createdAt } : {}),
         name,
-        date: new Date().toISOString(),
+        date: editingJob?.date || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         status: 'Active',
-        details: { ...q, labourDays, pricing },
+        details: { ...q, labourDays, pricing, quoteInputs },
       });
-      showToast('Job saved', 'success');
-      loadJobs();
+      showToast(editingJob ? 'Saved quote updated' : 'Job saved', 'success');
+      editingJob = null;
+      renderQuote(q, labourDays, quoteInputs);
+      await loadJobs();
     } catch (e) {
-      showToast('Could not save job', 'error');
+      showToast(editingJob ? 'Could not update saved quote' : 'Could not save job', 'error');
     }
+  });
+
+  document.getElementById('btn-cancel-edit')?.addEventListener('click', () => {
+    editingJob = null;
+    renderQuote(q, labourDays, quoteInputs);
   });
 
   document.getElementById('btn-print-quote')?.addEventListener('click', () => window.print());
@@ -799,15 +818,73 @@ async function loadJobs() {
     return `
       <div class="job-card" data-id="${escapeHtml(job.id)}">
         <div class="job-card-header">
-          <div>
+          <button type="button" class="job-open" data-open-job="${escapeHtml(job.id)}" aria-label="Open and edit ${escapeHtml(job.name)} quote">
             <div class="job-name">${escapeHtml(job.name)}</div>
             <div class="job-meta">${new Date(job.date).toLocaleDateString('en-GB')} - ${escapeHtml(meta)}</div>
-          </div>
+            <div class="job-open-hint">Open / edit quote</div>
+          </button>
           <button type="button" class="btn btn-danger btn-sm" data-delete-job="${escapeHtml(job.id)}">Delete</button>
         </div>
       </div>
     `;
   }).join('');
+
+  list.querySelectorAll('[data-open-job]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-open-job');
+      try {
+        const job = (await window.DB.getJobs()).find(item => item.id === id);
+        if (!job) {
+          showToast('Saved quote could not be found', 'error');
+          await loadJobs();
+          return;
+        }
+
+        const details = job.details || {};
+        const savedInputs = details.quoteInputs;
+        const legacyDimensions = !savedInputs;
+        const quoteInputs = savedInputs || {
+          lengthM: Number(details.netAreaM2 || 0),
+          heightM: 1,
+          openingsM2: 0,
+          wastagePct: Number(details.wastagePct ?? 7.5),
+          mortarMix: details.mortarMix || '4:1',
+          preset: details.preset || 'half-brick',
+        };
+
+        editingJob = {
+          id: job.id,
+          name: job.name,
+          date: job.date,
+          createdAt: job.createdAt,
+          legacyDimensions,
+        };
+
+        document.getElementById('wall-length').value = quoteInputs.lengthM;
+        document.getElementById('wall-height').value = quoteInputs.heightM;
+        document.getElementById('openings').value = quoteInputs.openingsM2;
+        document.getElementById('wastage').value = quoteInputs.wastagePct;
+        document.getElementById('mortar-ratio').value = quoteInputs.mortarMix;
+        currentPreset = quoteInputs.preset;
+        document.querySelectorAll('#presets [data-preset]').forEach(presetButton => {
+          presetButton.classList.toggle('active', presetButton.getAttribute('data-preset') === currentPreset);
+        });
+
+        const quote = window.Calculators.calculateQuote(quoteInputs);
+        const labourDays = window.Calculators.estimateLabourDays({
+          bricks: quote.bricks,
+          areaM2: quote.wallArea,
+          labourMode: 'perM2',
+        });
+        renderQuote(quote, labourDays, quoteInputs);
+        document.querySelector('.nav-tab[data-tab="tab-quote"]')?.click();
+        document.getElementById('quote-output').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) {
+        console.error('[App] Failed to open saved quote:', e);
+        showToast('Could not open saved quote', 'error');
+      }
+    });
+  });
 
   list.querySelectorAll('[data-delete-job]').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -899,5 +976,5 @@ function showToast(message, type = 'info') {
   toast.textContent = message;
   toast.className = `toast show ${type}`;
   clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => toast.classList.remove('show'), 3000);
+  showToast._timer = setTimeout(() => toast.classList.remove('show'), 5000);
 }

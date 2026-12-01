@@ -45,6 +45,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.6 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.4 14H6.2v-2.6h.2A1.7 1.7 0 0 0 8 10.4a1.7 1.7 0 0 0-.3-1.9L7.6 8.4l1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.4 5.4V5.2H15v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v2.6H21a1.7 1.7 0 0 0-1.6 1.4z"/></svg>
       Settings
     </button>
+    <button class="nav-tab" data-tab="tab-help" aria-label="Help">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.6 9a2.5 2.5 0 1 1 4.4 1.6c-1.2 1.2-2 1.4-2 3.4M12 17h.01"/></svg>
+      Help
+    </button>
   </nav>
 
   <!-- Main Content Area -->
@@ -237,6 +241,70 @@
           <button type="button" id="btn-reset-rates" class="btn btn-secondary" style="flex:1;">Reset defaults</button>
         </div>
       </form>
+    </section>
+
+    <!-- Tab: Help and user guide -->
+    <section id="tab-help" class="tab-panel" aria-label="BrickMate Help">
+      <h2 class="card-title">Help & User Guide</h2>
+      <p class="form-hint">Quick instructions for BrickMate's quoting and site tools.</p>
+
+      <details class="help-card" open>
+        <summary>Quotes & material take-off</summary>
+        <div class="help-content">
+          <ol>
+            <li>Choose Half Brick, One Brick or Cavity construction.</li>
+            <li>Enter wall length and height in metres, openings in m², and adjust wastage or mortar mix if needed.</li>
+            <li>Tap <strong>Generate Quote</strong> to see quantities, labour estimate, costs, selling price, VAT and profit.</li>
+            <li>Use <strong>Save as Job</strong> to store the quote. Open it later from Jobs to revise and update it.</li>
+          </ol>
+          <p>Wastage applies to brick and block counts. The material take-off is an estimating aid; check quantities and supplier data before ordering.</p>
+        </div>
+      </details>
+
+      <details class="help-card">
+        <summary>Cost & price settings</summary>
+        <div class="help-content">
+          <p>In <strong>Settings</strong>, enter your unit cost and selling price for bricks, blocks, cement, sand, wall ties and DPC rolls. Enter labour rates per day and your VAT rate, then save. New quotes use these values; saved quotes retain their calculated figures until updated.</p>
+        </div>
+      </details>
+
+      <details class="help-card">
+        <summary>Jobs, editing & backups</summary>
+        <div class="help-content">
+          <p>Open a saved quote from <strong>Jobs</strong> to reload its inputs. Change the measurements or options, generate the revised quote, then choose <strong>Update saved quote</strong>. Cancel editing to leave the saved job unchanged.</p>
+          <p>Use <strong>Export data</strong> for a backup of jobs, photos, daywork and settings. Import replaces the current data, so export a backup first.</p>
+        </div>
+      </details>
+
+      <details class="help-card">
+        <summary>Spirit level & weather</summary>
+        <div class="help-content">
+          <p>Start the spirit level and hold your device against the surface. Calibrate on a known level surface to set the current position as zero. Vibration and sound feedback are optional.</p>
+          <p>Refresh local weather when needed. The app warns about frost, rain and high winds. Location is only used for the weather request and is not stored.</p>
+          <p>On iOS, press <strong>Start level</strong> to grant motion access when prompted.</p>
+        </div>
+      </details>
+
+      <details class="help-card">
+        <summary>Gauge / story pole</summary>
+        <div class="help-content">
+          <p>Enter the target height in millimetres and, if needed, adjust brick height and bed-joint thickness. Calculate to see the course count and adjusted joint. The app flags joints outside the usual 8–13 mm tolerance. Select a feature tag, then tap a course to mark it.</p>
+        </div>
+      </details>
+
+      <details class="help-card">
+        <summary>Site photos</summary>
+        <div class="help-content">
+          <p>Start the camera, choose a tag, then capture. Photos are watermarked with the date, time and tag and stored on this device. Allow camera access when asked; the camera stops when you leave Photos.</p>
+        </div>
+      </details>
+
+      <details class="help-card">
+        <summary>Offline use & your data</summary>
+        <div class="help-content">
+          <p>After the app has loaded online once, the installed PWA can work offline. Jobs, photos and settings are stored locally in your browser; there is no account or server-side backup. Export your data regularly, especially before clearing browser storage or uninstalling.</p>
+        </div>
+      </details>
     </section>
   </main>
 

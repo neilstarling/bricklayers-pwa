@@ -23,6 +23,7 @@
   - [Photos tab](#photos-tab)
   - [Jobs tab](#jobs-tab)
   - [Cost & price settings](#cost--price-settings)
+  - [Help tab](#help-tab)
 - [Calculation reference](#calculation-reference)
 - [Data & storage](#data--storage)
 - [Offline architecture](#offline-architecture)
@@ -160,7 +161,7 @@ Once installed, the **New Quote** and **Site Tools** shortcuts are available fro
 
 ## User guide
 
-The app has six tabs, reachable from the bar along the bottom of the screen.
+The app has seven tabs, reachable from the bar along the bottom of the screen. On narrow screens, swipe the bar horizontally to reach every tab.
 
 ### Quote tab
 
@@ -283,7 +284,9 @@ The camera is released automatically when you leave the tab.
 ### Jobs tab
 
 #### Active Jobs
-Every quote you save appears here with its date, area, brick count and labour days. Tap **Delete** to remove one.
+Every quote you save appears here with its date, area, brick count and labour days. Tap **Open / edit quote** to revisit it in the quote tab, change the measurements or options, then choose **Update saved quote** to save changes to that job. **Cancel editing** exits without changing the saved job. Tap **Delete** to remove one.
+
+Quotes saved before original quote inputs were recorded can still be opened; the saved wall area is retained and shown as a 1 m-high wall. Check the dimensions before updating these older quotes.
 
 #### Daywork Log
 Record extras — a description, the cost (£) and the date. The date defaults to today. Entries are listed newest first with their cost on the right, and can be removed with the ✕ button.
@@ -296,6 +299,12 @@ Record extras — a description, the cost (£) and the date. The date defaults t
 | **Import data** | Restores from a backup file. **This replaces everything currently in the app**, so you are asked to confirm first |
 
 > **Back up before you clear your browser data.** Stored data lives in IndexedDB, which the browser will wipe if you clear site data, uninstall the app, or use private browsing.
+
+---
+
+### Help tab
+
+The Help tab contains quick instructions for quotes and rates, editing saved jobs, backups, the spirit level and weather, the gauge calculator, site photos, and offline data storage.
 
 ---
 
@@ -490,7 +499,7 @@ The service worker (`sw.js`) uses a **route-based caching strategy**:
 2. **Activate** — every cache that is not the current `CACHE_NAME` is deleted, then the worker claims open clients.
 3. **Fetch** — routed as above.
 
-The cache is named `brickmate-v2`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v3`) so clients pick up the new version. Old caches are removed automatically on activation.
+The cache is named `brickmate-v5`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v6`) so clients pick up the new version. Old caches are removed automatically on activation.
 
 ### Verified behaviour
 

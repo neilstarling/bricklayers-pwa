@@ -269,12 +269,19 @@ input[type="number"] {
   background: var(--bg-secondary);
   border-top: 2px solid var(--border-color);
   display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   z-index: 100;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.bottom-nav::-webkit-scrollbar {
+  display: none;
+}
+
 .nav-tab {
-  flex: 1;
+  flex: 1 0 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -682,7 +689,32 @@ input[type="number"] {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 12px;
   margin-bottom: 8px;
+}
+
+.job-open {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.job-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.job-open-hint {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 4px;
 }
 
 .job-name {
@@ -821,24 +853,28 @@ input[type="number"] {
 /* --- Toast --- */
 .toast {
   position: fixed;
-  bottom: calc(var(--nav-height) + 16px);
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
   left: 50%;
-  transform: translateX(-50%) translateY(100px);
+  transform: translate(-50%, calc(-100% - 16px));
   background: var(--bg-tertiary);
   color: var(--text-primary);
   padding: 12px 24px;
   border-radius: var(--border-radius);
   font-size: 0.875rem;
   z-index: 300;
+  pointer-events: none;
+  visibility: hidden;
   box-shadow: var(--shadow);
-  transition: transform 0.3s ease-out;
+  transition: transform 0.3s ease-out, visibility 0s linear 0.3s;
   max-width: 90vw;
   text-align: center;
   border: 1px solid var(--border-color);
 }
 
 .toast.show {
-  transform: translateX(-50%) translateY(0);
+  transform: translate(-50%, 0);
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .toast.success { border-color: var(--success); }
@@ -961,6 +997,48 @@ input[type="number"] {
   min-height: 44px;
   padding: 8px;
   text-align: right;
+}
+
+/* --- Help tab --- */
+.help-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.help-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 14px 16px;
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+}
+
+.help-card summary::marker {
+  color: var(--accent);
+}
+
+.help-content {
+  padding: 0 16px 16px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.help-content p + p,
+.help-content p + ol,
+.help-content ol + p {
+  margin-top: 10px;
+}
+
+.help-content ol {
+  padding-left: 22px;
+}
+
+.help-content li + li {
+  margin-top: 6px;
 }
 
 /* --- Misc --- */
