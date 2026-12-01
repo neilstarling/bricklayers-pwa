@@ -920,6 +920,49 @@ input[type="number"] {
   color: var(--accent);
 }
 
+/* --- Cost and price settings --- */
+.rate-table {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  overflow: hidden;
+}
+
+.rate-header,
+.rate-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) 88px 88px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.rate-header {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.rate-row {
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.rate-row:last-child {
+  border-bottom: none;
+}
+
+.rate-row input[type="number"] {
+  min-width: 88px;
+  min-height: 44px;
+  padding: 8px;
+  text-align: right;
+}
+
 /* --- Misc --- */
 .section-title {
   font-size: 0.875rem;
@@ -983,6 +1026,9 @@ input[type="number"] {
     display: block !important;
   }
 
+  .tab-panel:not(#tab-quote) {
+    display: none !important;
+  }
 
   .card {
     box-shadow: none !important;

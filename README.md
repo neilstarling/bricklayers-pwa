@@ -22,6 +22,7 @@
   - [Gauge tab](#gauge-tab)
   - [Photos tab](#photos-tab)
   - [Jobs tab](#jobs-tab)
+  - [Cost & price settings](#cost--price-settings)
 - [Calculation reference](#calculation-reference)
 - [Data & storage](#data--storage)
 - [Offline architecture](#offline-architecture)
@@ -97,6 +98,12 @@ It is designed around three realities of the job:
 - Daywork log for extras (description, cost, date)
 - **JSON backup and restore** — export everything to a file, re-import it on another device
 
+### Cost & price settings
+- A sixth bottom-nav tab stores unit cost and customer selling prices locally
+- Material rates cover bricks, blocks, cement bags, sand bags, wall ties and DPC rolls
+- Labour costs and selling rates are entered per day
+- Quote output includes estimated cost, selling subtotal, VAT and gross profit
+
 ### Works without a signal
 - Service worker precaches the whole app shell
 - All calculations are client-side
@@ -153,7 +160,7 @@ Once installed, the **New Quote** and **Site Tools** shortcuts are available fro
 
 ## User guide
 
-The app has five tabs, reachable from the bar along the bottom of the screen.
+The app has six tabs, reachable from the bar along the bottom of the screen.
 
 ### Quote tab
 

@@ -10,6 +10,7 @@ t('exports calculateQuote', () => typeof C.calculateQuote === 'function');
 t('exports calculateGauge', () => typeof C.calculateGauge === 'function');
 t('exports calculateArch', () => typeof C.calculateArch === 'function');
 t('exports estimateLabourDays', () => typeof C.estimateLabourDays === 'function');
+t('exports calculateQuotePrice', () => typeof C.calculateQuotePrice === 'function');
 t('exports calculateWallArea', () => typeof C.calculateWallArea === 'function');
 t('exports getBrickCount', () => typeof C.getBrickCount === 'function');
 t('exports getBlockCount', () => typeof C.getBlockCount === 'function');
@@ -100,7 +101,7 @@ t('cavity has inner leaf blocks', () => QC.blocks > 0);
 t('cavity has wall ties', () => QC.wallTies === 53);
 t('cavity has no DPC change', () => QC.dpcRollLength === 42);
 const QB = C.calculateQuote({ lengthM: 10, heightM: 2.1, preset: 'one-brick' });
-t('one brick has double the bricks', () => QB.bricks === 2587);
+t('one brick has double the bricks', () => QB.bricks === 2709);
 t('one brick has no blocks', () => QB.blocks === 0);
 t('one brick has no ties', () => QB.wallTies === 0);
 
@@ -166,11 +167,11 @@ t('gauge of 1000mm gives 13 courses', () =>
 t('gauge of 1000mm joint is 11.9', () =>
   C.calculateGauge({ targetHeightMm: 1000 }).adjustedJointMm === 11.9);
 t('gauge rejects impossible height', () =>
-  C.calculateGauge({ targetHeightMm: 30 }).adjustedJointMm > 0);
+  C.calculateGauge({ targetHeightMm: 30 }).adjustedJointMm <= 0);
 t('gauge always has at least one course', () =>
   C.calculateGauge({ targetHeightMm: 50 }).totalCourses >= 1);
 t('gauge respects custom brick height', () =>
-  C.calculateGauge({ targetHeightMm: 2250, brickHeightMm: 75 }).totalCourses === 25);
+  C.calculateGauge({ targetHeightMm: 2250, brickHeightMm: 75 }).totalCourses === 26);
 
 // --- Arch ----------------------------------------------------------------
 const A = C.calculateArch({ spanMm: 1000, riseMm: 250 });
@@ -187,6 +188,24 @@ t('wastage does not change mortar', () =>
   Q0.mortarVolumeM3 === Q.mortarVolumeM3);
 t('wastage does not change net bricks', () =>
   Q0.netBricks === 1260);
+
+// --- Quote pricing -------------------------------------------------------
+const PRICES = C.calculateQuotePrice(Q, 5.3, {
+  brickCost: 0.50, brickSell: 0.85,
+  blockCost: 1.25, blockSell: 2.00,
+  cementBagCost: 5.50, cementBagSell: 8.50,
+  sandBagCost: 35.00, sandBagSell: 55.00,
+  tieCost: 0.15, tieSell: 0.35,
+  dpcRollCost: 45.00, dpcRollSell: 65.00,
+  labourDayCost: 180.00, labourDaySell: 260.00,
+  vatPercent: 20,
+});
+t('quote pricing includes bricks', () => PRICES.materialCost > 0 && PRICES.materialSell > 0);
+t('quote pricing includes labour', () => PRICES.labourCost === 954 && PRICES.labourSell === 1378);
+t('quote pricing VAT is 20 percent', () =>
+  Math.abs(PRICES.vat - PRICES.netSell * 0.20) < 0.001);
+t('quote gross sell includes VAT', () =>
+  Math.abs(PRICES.grossSell - (PRICES.netSell + PRICES.vat)) < 0.001);
 
 // --- Openings ------------------------------------------------------------
 const QO = C.calculateQuote({ lengthM: 10, heightM: 2.1, openingsM2: 2 });

@@ -41,6 +41,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
       Jobs
     </button>
+    <button class="nav-tab" data-tab="tab-settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-2.6V20a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.6 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 6.4 14H6.2v-2.6h.2A1.7 1.7 0 0 0 8 10.4a1.7 1.7 0 0 0-.3-1.9L7.6 8.4l1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 12.4 5.4V5.2H15v.2a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v2.6H21a1.7 1.7 0 0 0-1.6 1.4z"/></svg>
+      Settings
+    </button>
   </nav>
 
   <!-- Main Content Area -->
@@ -61,7 +65,6 @@
           <div class="form-group">
             <label for="wall-length">Wall length (m)</label>
             <input type="number" id="wall-length" step="0.01" inputmode="decimal" placeholder="e.g. 10.0" required />
-<button class="nav-tab" data-tab="tab-settings" aria-label="Settings">Settings</button>
           </div>
           <div class="form-group">
             <label for="wall-height">Wall height (m)</label>
@@ -200,28 +203,40 @@
         <button id="btn-export" class="btn btn-secondary" style="flex:1;">Export data</button>
         <button id="btn-import" class="btn btn-secondary" style="flex:1;">Import data</button>
       </div>
-</section>\n
-     <!-- Tab: Settings -->\n
-     <section id="tab-settings" class="tab-panel" aria-label="Settings">\n
-       <h2 class="card-title">Settings</h2>\n
-       <p class="form-hint">Configure day rate and material cost multiplier</p>\n
-       <form id="settings-form" novalidate>\n
-         <div class="form-row">\n
-           <div class="form-group">\n
-             <label for="day-rate-input">Day rate (hours per day)</label>\n
-             <input type="number" id="day-rate-input" step="0.1" inputmode="numeric" placeholder="e.g. 8" required />\n
-           </div>\n
-           <div class="form-group">\n
-             <label for="material-cost-multiplier">Material cost multiplier</label>\n
-             <input type="number" id="material-cost-multiplier" step="0.01" inputmode="numeric" placeholder="e.g. 1.0" required />\n
-           </div>
-         </div>
-         <button type="button" class="btn btn-secondary btn-full" id="btn-save-settings">Save Settings</button>
-       </form>
-     </section>\n
-</body>\n</html>
-</document>
       <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+    </section>
+
+    <!-- Tab: Price and cost settings -->
+    <section id="tab-settings" class="tab-panel" aria-label="Cost and Price Settings">
+      <h2 class="card-title">Cost & Prices</h2>
+      <p class="form-hint">Set unit costs and customer selling prices. Saved jobs keep the quote values.</p>
+
+      <form id="settings-form" novalidate>
+        <div class="section-title">Material rates</div>
+        <div class="rate-table">
+          <div class="rate-header"><span>Item</span><span>Cost</span><span>Sell</span></div>
+          <label class="rate-row"><span>Brick</span><input type="number" id="rate-brick-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-brick-sell" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="rate-row"><span>Block</span><input type="number" id="rate-block-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-block-sell" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="rate-row"><span>Cement bag</span><input type="number" id="rate-cement-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-cement-sell" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="rate-row"><span>Sand bag</span><input type="number" id="rate-sand-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-sand-sell" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="rate-row"><span>Wall tie</span><input type="number" id="rate-tie-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-tie-sell" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="rate-row"><span>DPC roll</span><input type="number" id="rate-dpc-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-dpc-sell" min="0" step="0.01" inputmode="decimal"></label>
+        </div>
+
+        <div class="section-title">Labour & tax</div>
+        <div class="form-row">
+          <div class="form-group"><label for="rate-labour-cost">Labour cost / day (£)</label><input type="number" id="rate-labour-cost" min="0" step="0.01" inputmode="decimal"></div>
+          <div class="form-group"><label for="rate-labour-sell">Labour sell / day (£)</label><input type="number" id="rate-labour-sell" min="0" step="0.01" inputmode="decimal"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="rate-vat">VAT (%)</label><input type="number" id="rate-vat" min="0" step="0.1" inputmode="decimal"></div>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Save settings</button>
+          <button type="button" id="btn-reset-rates" class="btn btn-secondary" style="flex:1;">Reset defaults</button>
+        </div>
+      </form>
     </section>
   </main>
 

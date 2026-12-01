@@ -3,6 +3,8 @@
  *
  * Wires the pure calculation module (Calculators), the persistence layer (DB)
  * and the device sensors (Sensors) to the UI.
+ */
+
 /** Wall construction presets for the quote estimator */
 const WALL_PRESETS = [
   { id: 'half-brick', label: 'Half Brick', sub: 'Single skin, 60/m²' },
@@ -24,9 +26,20 @@ let currentTag = 'General';
 let currentGaugeTag = null;
 /** Latest gauge result, kept so course rows can be tagged */
 let currentGauge = null;
-let currentDayRate = 8;
-31 | let currentMaterialCostMultiplier = 1;
+/** Default rate card used until the user saves settings */
+const DEFAULT_RATE_CARD = {
+  brickCost: 0.50, brickSell: 0.85,
+  blockCost: 1.25, blockSell: 2.00,
+  cementBagCost: 5.50, cementBagSell: 8.50,
+  sandBagCost: 35.00, sandBagSell: 55.00,
+  tieCost: 0.15, tieSell: 0.35,
+  dpcRollCost: 45.00, dpcRollSell: 65.00,
+  labourDayCost: 180.00, labourDaySell: 260.00,
+  vatPercent: 20,
+};
+let rateCard = { ...DEFAULT_RATE_CARD };
 
+document.addEventListener('DOMContentLoaded', async () => {
   // --- Initialise persistence ---
   try {
     await window.DB.openDB();
@@ -54,30 +67,11 @@ let currentDayRate = 8;
   initGaugeTab();
   initPhotoTab();
   initJobsTab();
+  await initSettingsTab();
 
   // Load persisted data
   await Promise.all([loadJobs(), loadPhotos(), loadDaywork()]);
   loadWeather();
-67 |   loadWeather();
-68 |   // Initialize Settings form handling
-69 |   const saveSettingsBtn = document.getElementById('btn-save-settings');
-70 |   if (saveSettingsBtn) {
-71 |     saveSettingsBtn.addEventListener('click', async () => {
-72 |       const dayRateInput = document.getElementById('day-rate-input');
-73 |       const materialCostInput = document.getElementById('material-cost-multiplier');
-74 |       const dayRate = parseFloat(dayRateInput.value);
-75 |       const materialCostMultiplier = parseFloat(materialCostInput.value);
-76 |       if (isNaN(dayRate) || isNaN(materialCostMultiplier)) {
-77 |         alert('Please enter valid numbers for day rate and material cost multiplier.');
-78 |         return;
-79 |       }
-80 |       currentDayRate = dayRate;
-81 |       currentMaterialCostMultiplier = materialCostMultiplier;
-82 |       await setSetting('rateCard', { dayRate, materialCostMultiplier });
-83 |       alert('Settings saved successfully.');
-84 |     });
-85 | }
-86 | });
 });
 
 /* ------------------------------------------------------------------ */
@@ -186,7 +180,7 @@ function initQuoteTab() {
     const labourDays = window.Calculators.estimateLabourDays({
       bricks: quote.bricks,
       areaM2: quote.wallArea,
-      labourMode: 'perM2', dayRate: currentDayRate,
+      labourMode: 'perM2',
     });
 
     renderQuote(quote, labourDays);
@@ -199,6 +193,7 @@ function renderQuote(q, labourDays) {
 
   const presetLabel = (WALL_PRESETS.find(p => p.id === q.preset) || {}).label || q.preset;
   const mixLabel = (window.Calculators.MORTAR_MIXES[q.mortarMix] || {}).label || q.mortarMix;
+  const pricing = window.Calculators.calculateQuotePrice(q, labourDays, rateCard);
 
   const rows = [
     ['Net wall area', `${q.netAreaM2} m²`],
@@ -224,7 +219,12 @@ function renderQuote(q, labourDays) {
 
   rows.push(
     ['DPC', `${q.dpcRolls} roll(s) - ${q.dpcRollLength} m`],
-    ['Estimated labour', `${labourDays} day(s)`]
+    ['Estimated labour', `${labourDays} day(s)`],
+    ['Estimated cost', `£${pricing.netCost.toFixed(2)}`],
+    ['Quote subtotal', `£${pricing.netSell.toFixed(2)}`],
+    ['VAT', `£${pricing.vat.toFixed(2)} (${Number(rateCard.vatPercent).toFixed(1)}%)`],
+    ['Gross quote', `£${pricing.grossSell.toFixed(2)}`],
+    ['Gross profit', `£${pricing.grossProfit.toFixed(2)} (${pricing.margin.toFixed(1)}%)`]
   );
 
   output.innerHTML = `
@@ -239,8 +239,8 @@ function renderQuote(q, labourDays) {
       </div>
     `).join('')}
     <div class="quote-total">
-      <span>Total bricks</span>
-      <span class="quote-line-value">${q.bricks}</span>
+      <span>Quote incl. VAT</span>
+      <span class="quote-line-value">£${pricing.grossSell.toFixed(2)}</span>
     </div>
     <div class="quote-actions">
       <button type="button" class="btn btn-secondary" id="btn-save-job">Save as Job</button>
@@ -257,7 +257,7 @@ function renderQuote(q, labourDays) {
         name,
         date: new Date().toISOString(),
         status: 'Active',
-        details: { ...q, labourDays },
+        details: { ...q, labourDays, pricing },
       });
       showToast('Job saved', 'success');
       loadJobs();
@@ -689,6 +689,85 @@ function initJobsTab() {
       importFile.value = '';
     }
   });
+}
+
+async function initSettingsTab() {
+  const form = document.getElementById('settings-form');
+  const resetButton = document.getElementById('btn-reset-rates');
+  if (!form) return;
+
+  const saved = await window.DB.getSetting('rateCard', null);
+  if (saved && typeof saved === 'object') {
+    rateCard = { ...DEFAULT_RATE_CARD, ...saved };
+  }
+  populateSettingsForm();
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const next = {};
+    form.querySelectorAll('input[type="number"]').forEach(input => {
+      const value = parseFloat(input.value);
+      if (input.value === '' || Number.isNaN(value) || value < 0) {
+        input.setCustomValidity('Enter a number of zero or more');
+        input.reportValidity();
+        return;
+      }
+      input.setCustomValidity('');
+    });
+
+    if (!form.checkValidity()) return;
+
+    const fields = {
+      brickCost: 'rate-brick-cost', brickSell: 'rate-brick-sell',
+      blockCost: 'rate-block-cost', blockSell: 'rate-block-sell',
+      cementBagCost: 'rate-cement-cost', cementBagSell: 'rate-cement-sell',
+      sandBagCost: 'rate-sand-cost', sandBagSell: 'rate-sand-sell',
+      tieCost: 'rate-tie-cost', tieSell: 'rate-tie-sell',
+      dpcRollCost: 'rate-dpc-cost', dpcRollSell: 'rate-dpc-sell',
+      labourDayCost: 'rate-labour-cost', labourDaySell: 'rate-labour-sell',
+      vatPercent: 'rate-vat',
+    };
+    for (const [key, id] of Object.entries(fields)) {
+      next[key] = parseFloat(document.getElementById(id).value);
+    }
+
+    try {
+      await window.DB.setSetting('rateCard', next);
+      rateCard = next;
+      showToast('Cost and price settings saved', 'success');
+    } catch (e) {
+      showToast('Could not save settings', 'error');
+    }
+  });
+
+  resetButton?.addEventListener('click', async () => {
+    if (!window.confirm('Reset all cost and price settings to defaults?')) return;
+    try {
+      await window.DB.setSetting('rateCard', { ...DEFAULT_RATE_CARD });
+      rateCard = { ...DEFAULT_RATE_CARD };
+      populateSettingsForm();
+      showToast('Rate card reset', 'success');
+    } catch (e) {
+      showToast('Could not reset settings', 'error');
+    }
+  });
+}
+
+function populateSettingsForm() {
+  const fields = {
+    brickCost: 'rate-brick-cost', brickSell: 'rate-brick-sell',
+    blockCost: 'rate-block-cost', blockSell: 'rate-block-sell',
+    cementBagCost: 'rate-cement-cost', cementBagSell: 'rate-cement-sell',
+    sandBagCost: 'rate-sand-cost', sandBagSell: 'rate-sand-sell',
+    tieCost: 'rate-tie-cost', tieSell: 'rate-tie-sell',
+    dpcRollCost: 'rate-dpc-cost', dpcRollSell: 'rate-dpc-sell',
+    labourDayCost: 'rate-labour-cost', labourDaySell: 'rate-labour-sell',
+    vatPercent: 'rate-vat',
+  };
+  for (const [key, id] of Object.entries(fields)) {
+    const input = document.getElementById(id);
+    if (input) input.value = Number(rateCard[key] ?? 0).toFixed(key === 'vatPercent' ? 1 : 2);
+  }
 }
 
 async function loadJobs() {

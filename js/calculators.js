@@ -119,7 +119,7 @@ function getBlockCount(wallAreaM2, preset = 'half-brick') {
  */
 function calculateQuote({ lengthM, heightM, openingsM2 = 0, wastagePct = 7.5, mortarMix = '4:1', preset = 'half-brick' }) {
   const wallArea = calculateWallArea(lengthM, heightM, openingsM2);
-  const bricksPerM2 = preset === 'one-brick' ? BRICK_RATES.ONE_BRICK : BRICK_RATES.HALF_BICK;
+  const bricksPerM2 = preset === 'one-brick' ? BRICK_RATES.ONE_BRICK : BRICK_RATES.HALF_BRICK;
 
   // Bricks and blocks before wastage
   const netBricks = getBrickCount(wallArea, preset);
@@ -290,17 +290,56 @@ function estimateLabourDays({ bricks = 0, areaM2 = 0, labourMode = 'perM2', labo
   return Math.max(0.5, Math.round(days * 10) / 10);
 }
 
+/**
+ * Calculate the expected purchase cost and customer selling price for a quote.
+ * VAT is calculated on the selling subtotal only.
+ */
+function calculateQuotePrice(quote, labourDays = 0, rateCard = {}) {
+  const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const cost = (key, fallback = 0) => number(rateCard[key], fallback);
+
+  const materialCost =
+    number(quote.bricks) * cost('brickCost') +
+    number(quote.blocks) * cost('blockCost') +
+    number(quote.cementBags) * cost('cementBagCost') +
+    number(quote.sandJumboBags) * cost('sandBagCost') +
+    number(quote.wallTies) * cost('tieCost') +
+    number(quote.dpcRolls) * cost('dpcRollCost');
+
+  const materialSell =
+    number(quote.bricks) * cost('brickSell') +
+    number(quote.blocks) * cost('blockSell') +
+    number(quote.cementBags) * cost('cementBagSell') +
+    number(quote.sandJumboBags) * cost('sandBagSell') +
+    number(quote.wallTies) * cost('tieSell') +
+    number(quote.dpcRolls) * cost('dpcRollSell');
+
+  const labourCost = number(labourDays) * cost('labourDayCost');
+  const labourSell = number(labourDays) * cost('labourDaySell');
+  const netCost = materialCost + labourCost;
+  const netSell = materialSell + labourSell;
+  const vat = netSell * (cost('vatPercent') / 100);
+  const grossSell = netSell + vat;
+  const grossProfit = netSell - netCost;
+  const margin = netSell > 0 ? (grossProfit / netSell) * 100 : 0;
+
+  return {
+    materialCost, materialSell, labourCost, labourSell,
+    netCost, netSell, vat, grossSell, grossProfit, margin,
+  };
+}
+
 // Expose for ES module consumption / global use
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    UK_BRICK, UK_BLOCK, BRICK_RATES, MORTAR_MIXES, SAND_BAG_KG, CEMENT_BAG_KG, WALL_TIES_PER_M2, DPC_ROLL_COVERAGE_M2_PER_M,
+    UK_BRICK, UK_BLOCK, BRICK_RATES, MORTAR_MIXES, SAND_BAG_KG, SAND_DENSITY_KG_PER_M3, CEMENT_BAG_KG, WALL_TIES_PER_M2, DPC_ROLL_COVERAGE_M2_PER_M,
     DPC_ROLL_LENGTH_M, CEMENT_DENSITY_KG_PER_M3, BRICKS_PER_PACK, BRICKS_PER_DAY, MINUTES_PER_M2, HOURS_PER_DAY,
-    roundUp, calculateWallArea, getBrickCount, getBlockCount, calculateQuote, calculateGauge, calculateArch, estimateLabourDays,
+    roundUp, calculateWallArea, getBrickCount, getBlockCount, calculateQuote, calculateGauge, calculateArch, estimateLabourDays, calculateQuotePrice,
   };
 } else {
   window.Calculators = {
-    UK_BRICK, UK_BLOCK, BRICK_RATES, MORTAR_MIXES, SAND_BAG_KG, CEMENT_BAG_KG, WALL_TIES_PER_M2, DPC_ROLL_COVERAGE_M2_PER_M,
+    UK_BRICK, UK_BLOCK, BRICK_RATES, MORTAR_MIXES, SAND_BAG_KG, SAND_DENSITY_KG_PER_M3, CEMENT_BAG_KG, WALL_TIES_PER_M2, DPC_ROLL_COVERAGE_M2_PER_M,
     DPC_ROLL_LENGTH_M, CEMENT_DENSITY_KG_PER_M3, BRICKS_PER_PACK, BRICKS_PER_DAY, MINUTES_PER_M2, HOURS_PER_DAY,
-    roundUp, calculateWallArea, getBrickCount, getBlockCount, calculateQuote, calculateGauge, calculateArch, estimateLabourDays,
+    roundUp, calculateWallArea, getBrickCount, getBlockCount, calculateQuote, calculateGauge, calculateArch, estimateLabourDays, calculateQuotePrice,
   };
 }
