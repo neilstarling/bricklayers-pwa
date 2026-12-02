@@ -82,6 +82,10 @@ t('quote net area is 21 m2', () => Q.netAreaM2 === 21);
 t('quote bricks is 1355', () => Q.bricks === 1355);
 t('quote packs is 4', () => Q.packs === 4);
 t('quote mortar is 1.89 m3', () => Math.abs(Q.mortarVolumeM3 - 1.89) < 0.01);
+t('mortar volume retains precision for quote display', () => {
+  const preciseQuote = C.calculateQuote({ lengthM: 1.111, heightM: 1, wastagePct: 0 });
+  return Math.abs(preciseQuote.mortarVolumeM3 - 0.09999) < 1e-12;
+});
 t('quote cement is 22 bags', () => Q.cementBags === 22);
 t('quote cement is 544 kg', () => Q.cementKg === 544);
 t('quote sand is 4 jumbo bags', () => Q.sandJumboBags === 4);

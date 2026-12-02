@@ -205,6 +205,13 @@ function renderQuote(q, labourDays, quoteInputs) {
   const mixLabel = (window.Calculators.MORTAR_MIXES[q.mortarMix] || {}).label || q.mortarMix;
   const pricing = window.Calculators.calculateQuotePrice(q, labourDays, rateCard);
   const currency = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value));
+  const roundDownOneDecimal = value => (Math.floor(Number(value) * 10 + Number.EPSILON) / 10).toFixed(1);
+  const wholeDays = Math.floor(labourDays);
+  const hours = Math.round((labourDays - wholeDays) * window.Calculators.HOURS_PER_DAY * 10) / 10;
+  const labourEstimate = [
+    wholeDays ? `${wholeDays} ${wholeDays === 1 ? 'day' : 'days'}` : '',
+    hours ? `${hours.toFixed(hours % 1 === 0 ? 0 : 1)} ${hours === 1 ? 'hour' : 'hours'}` : '',
+  ].filter(Boolean).join(', ') || '0 hours';
   const materialLines = [
     { label: 'Bricks', quantity: q.bricks, unit: 'brick', plural: 'bricks', rate: rateCard.brickSell },
     { label: 'Blocks', quantity: q.blocks, unit: 'block', plural: 'blocks', rate: rateCard.blockSell },
@@ -221,7 +228,7 @@ function renderQuote(q, labourDays, quoteInputs) {
   }).join('');
 
   const rows = [
-    ['Net wall area', `${q.netAreaM2} m²`],
+    ['Net wall area', `${roundDownOneDecimal(q.netAreaM2)} m²`],
     ['Construction', presetLabel],
     ['Bricks (incl. ' + q.wastagePct + '% wastage)', `${q.bricks} bricks`],
     ['Brick packs', `${q.packs} pack(s)`],
@@ -232,7 +239,7 @@ function renderQuote(q, labourDays, quoteInputs) {
   }
 
   rows.push(
-    ['Mortar volume', `${q.mortarVolumeM3} m³`],
+    ['Mortar volume', `${roundDownOneDecimal(q.mortarVolumeM3)} m³`],
     ['Mortar mix', `${q.mortarMix} - ${mixLabel}`],
     ['Cement', `${q.cementBags} bag(s) - ${q.cementKg} kg`],
     ['Sand', `${q.sandJumboBags} jumbo bag(s) - ${q.sandKg} kg`],
@@ -244,7 +251,7 @@ function renderQuote(q, labourDays, quoteInputs) {
 
   rows.push(
     ['DPC', `${q.dpcRolls} roll(s) - ${q.dpcRollLength} m`],
-    ['Estimated labour', `${labourDays} day(s)`],
+    ['Estimated labour', labourEstimate],
     ['Estimated cost', currency(pricing.netCost)],
     ['VAT', `${currency(pricing.vat)} (${Number(rateCard.vatPercent).toFixed(1)}%)`],
     ['Gross profit', `${currency(pricing.grossProfit)} (${pricing.margin.toFixed(1)}%)`]

@@ -74,7 +74,7 @@ It is designed around three realities of the job:
 - Wall construction presets: **Half Brick** (60/m²), **One Brick** (120/m²) and **Cavity** (60/m² bricks + 10/m² blocks + ties)
 - Takes length, height and openings; returns net area, brick and block counts **with wastage applied**, merchant packs, mortar volume, cement bags, sand jumbo bags, wall ties and DPC
 - Three mortar mixes with the correct exposure guidance: **4:1** general/facing, **3:1** severe exposure/below DPC, **5:1** internal
-- Estimated labour in days, calculated from wall area and the standard labour rate
+- Estimated labour in days and hours, calculated from wall area and the standard labour rate
 - Save any quote as a job, or print it to PDF (a dedicated print stylesheet is included)
 
 ### Digital spirit level
@@ -178,17 +178,17 @@ The main estimating screen.
 
 The **Material Take-off** panel then lists:
 
-- **Net wall area** — length × height, minus openings
+- **Net wall area** — length × height, minus openings; displayed rounded down to one decimal place
 - **Construction** — the preset you selected
 - **Bricks** — including wastage
 - **Brick packs** — at 450 bricks per merchant pack
 - **Inner leaf blocks** — cavity walls only
-- **Mortar volume** and the mix used
+- **Mortar volume** and the mix used; volume is displayed rounded down to one decimal place
 - **Cement** — bags and total kilograms
 - **Sand** — jumbo bags and total kilograms
 - **Wall ties** — cavity walls only
 - **DPC** — rolls and metres of roll
-- **Estimated labour** — in days
+- **Estimated labour** — in days and hours
 
 From here you can:
 
@@ -492,7 +492,7 @@ The service worker (`sw.js`) uses a **route-based caching strategy**:
 2. **Activate** — every cache that is not the current `CACHE_NAME` is deleted, then the worker claims open clients.
 3. **Fetch** — routed as above.
 
-The cache is named `brickmate-v8`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v9`) so clients pick up the new version. Old caches are removed automatically on activation.
+The cache is named `brickmate-v9`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v10`) so clients pick up the new version. Old caches are removed automatically on activation.
 
 ### Verified behaviour
 

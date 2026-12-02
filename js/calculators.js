@@ -164,7 +164,7 @@ function calculateQuote({ lengthM, heightM, openingsM2 = 0, wastagePct = 7.5, mo
     blocks,
     packs,
     mortarMix,
-    mortarVolumeM3: Math.round(mortarVolumeM3 * 100) / 100,
+    mortarVolumeM3,
     cementBags,
     cementKg: Math.round(cementKg),
     sandJumboBags,
