@@ -78,10 +78,10 @@ It is designed around three realities of the job:
 - Save any quote as a job, or print it to PDF (a dedicated print stylesheet is included)
 
 ### Digital spirit level
-- Live pitch/roll bubble driven by the device's orientation sensor
+- Separate level and plumb vial bubbles driven by the device's orientation sensor
 - Shows a **fall per metre** figure — the number you actually need on site (e.g. `Fall: 12.4 mm/m`)
 - Detects **plumb** and **level** states automatically
-- **Calibrate** sets the current position as zero, so a phone with a known offset reads true
+- **Calibrate** sets the short-edge level vial to zero on a known level surface
 - Optional haptic and audio feedback when it reaches level
 
 ### Story-pole / gauge calculator
@@ -92,7 +92,7 @@ It is designed around three realities of the job:
 ### Site photos
 - In-app camera with **automatic watermark** (date, time and tag) so photos stand up as dated evidence
 - Five tags: General, Before, After, Defect, Materials
-- Photos are stored locally and included in your backup file
+- Optional notes are stored with photos; a date-ordered gallery lets you browse full-size images
 
 ### Jobs & daywork
 - Saved jobs with a live summary of area, brick count and labour days
@@ -192,8 +192,9 @@ The **Material Take-off** panel then lists:
 
 From here you can:
 
-- **Save as Job** — prompts for a name (pre-filled with today's date) and stores the quote in the Jobs tab
+- **Save as Job** — enter a job title before saving; change the title when editing a saved job
 - **Print** — opens the browser print dialogue, which produces a clean, black-on-white PDF (the print stylesheet hides the app chrome and nav bar, and prints only the quote panel)
+- Each non-zero material line shows its quantity × configured selling rate, and labour shows days × daily selling rate. Materials and Labour subtotals are shown separately; the quote summary retains estimated cost, VAT, profit and total.
 
 > **Tip:** wastage is applied to the brick and block counts only — not to mortar. Mortar is driven by wall area, so it is already a volume-based figure.
 
@@ -203,16 +204,16 @@ From here you can:
 
 #### Digital Spirit Level
 
-The bubble moves with the device in real time.
+Two independent vial bubbles use the device's orientation sensors: the short-edge vial checks level, while the long-edge vial checks plumb. Hold the relevant phone edge against the surface being checked.
 
 | Readout | Meaning |
 |---------|---------|
-| `0.0°` / `Level` | Within 1° of horizontal in both axes |
-| `Plumb` | The device is held vertically (85°–95°) |
-| `Pitch: x° / Roll: y°` | The two angles off horizontal |
-| `Fall: x mm/m` | How far the surface runs over one metre — **the figure you need for setting out a fall** |
+| Level vial `0.0°` / `Level` | The phone's short edge is within 1° of horizontal |
+| Plumb vial `0.0°` / `Plumb` | The phone's long edge is within 1° of vertical |
+| `Out of level` / `Out of plumb` | The matching phone edge is outside its 1° tolerance |
+| `Fall: x mm/m` | How far the level edge runs over one metre — **the figure you need for setting out a fall** |
 
-**Calibrate** sets the device's current position as the new zero. Use it if your phone reads slightly off when you know the surface is dead level, or if you want to measure a run relative to a chosen datum. The display repaints immediately, so you see the new zero straight away.
+**Calibrate** sets the level vial's current reading as zero. Place the phone's short edge on a known level surface before calibrating. The plumb vial continues to use gravity as its vertical reference.
 
 **Vibrate: On** gives a short haptic buzz when the level reaches zero. **Sound: On** plays an 880 Hz beep. Both are useful when your eyes are on the wall rather than the screen.
 
@@ -271,9 +272,9 @@ The **course list** below is your marking-out schedule — each row shows the co
 
 1. Tap **Start camera** and grant camera access.
 2. Pick a tag (General, Before, After, Defect, Materials).
-3. Tap **Capture photo**.
+3. Optionally enter a note, then tap **Capture photo**.
 
-Each photo is stamped with a watermark reading `BrickMate UK`, the date and time, and the tag, then saved to the device with a thumbnail in the grid. Tap the ✕ on a thumbnail to delete it.
+Each photo is stamped with a watermark reading `BrickMate UK`, the date and time, and the tag, then saved to the device with its note. The gallery is sorted newest first. Tap a thumbnail to view it full size, then use the arrows, keyboard arrow keys or a swipe to browse photos in date order. Tap the ✕ on a thumbnail to delete it.
 
 The camera is released automatically when you leave the tab.
 
@@ -284,7 +285,7 @@ The camera is released automatically when you leave the tab.
 ### Jobs tab
 
 #### Active Jobs
-Every quote you save appears here with its date, area, brick count and labour days. Tap **Open / edit quote** to revisit it in the quote tab, change the measurements or options, then choose **Update saved quote** to save changes to that job. **Cancel editing** exits without changing the saved job. Tap **Delete** to remove one.
+Every quote you save appears here with its date, area, brick count and labour days. Tap **Open / edit quote** to revisit it in the quote tab, change its title, measurements or options, then choose **Update saved quote** to save changes to that job. **Cancel editing** exits without changing the saved job. Tap **Delete** to remove one.
 
 Quotes saved before original quote inputs were recorded can still be opened; the saved wall area is retained and shown as a 1 m-high wall. Check the dimensions before updating these older quotes.
 
@@ -304,7 +305,7 @@ Record extras — a description, the cost (£) and the date. The date defaults t
 
 ### Help tab
 
-The Help tab contains quick instructions for quotes and rates, editing saved jobs, backups, the spirit level and weather, the gauge calculator, site photos, and offline data storage.
+The Help tab gives in-app instructions for quote pricing and job titles, editing saved jobs and backups, the separate level and plumb vials, weather, the gauge calculator, photo notes and the newest-first gallery, and offline data storage.
 
 ---
 
@@ -427,15 +428,7 @@ The course list gives the cumulative height of the top of each course, which is 
 
 ### Spirit level
 
-| Quantity | Formula |
-|----------|---------|
-| Pitch | `beta − calibration.beta` (front-to-back) |
-| Roll | `gamma − calibration.gamma` (side-to-side) |
-| Fall per metre | `tan(pitch in radians) × 1000` |
-
-`beta` and `gamma` come from the browser's `deviceorientation` event. **Calibrate** stores the current reading as the zero point, and the display repaints immediately.
-
-The display reports **Plumb** when the device is held between 85° and 95°, and **Level** when both pitch and roll are under 1°.
+The horizontal vial follows the calibrated `gamma` reading (the phone's short edge), and the vertical vial measures the `beta` angle's distance from 90° (the phone's long edge). Both report level/plumb within 1°. Fall per metre is `tan(level angle in radians) × 1000`. Calibrate resets only the horizontal vial; the plumb vial remains referenced to gravity.
 
 ### Arch calculator
 
@@ -454,7 +447,7 @@ Database name `brickmate_db`, version `1`.
 | Store | Key | Indexes | Holds |
 |-------|-----|---------|-------|
 | `jobs` | `id` | `date` | Saved quotes — name, date, status and the full take-off in `details` |
-| `photos` | `id` | `jobId`, `date` | Watermarked JPEG data URLs with their tag |
+| `photos` | `id` | `jobId`, `date` | Watermarked JPEG data URLs with tag and optional note |
 | `daywork` | `id` | `jobId`, `date` | Extras — description, cost, date |
 | `settings` | `key` | — | Key/value settings, e.g. the rate card |
 
@@ -469,7 +462,7 @@ Records are given an `id` automatically (`job_<timestamp>`, `photo_<timestamp>`,
   "version": 1,
   "exportedAt": "2026-11-24T10:15:00.000Z",
   "jobs": [ { "id": "job_...", "name": "Garden wall", "date": "...", "details": { } } ],
-  "photos": [ { "id": "photo_...", "data": "data:image/jpeg;base64,...", "tag": "Before", "date": "..." } ],
+  "photos": [ { "id": "photo_...", "data": "data:image/jpeg;base64,...", "tag": "Before", "note": "Optional site notes", "date": "..." } ],
   "daywork": [ { "id": "daywork_...", "desc": "Extra footing course", "cost": 120.5, "date": "..." } ],
   "settings": { }
 }
@@ -499,7 +492,7 @@ The service worker (`sw.js`) uses a **route-based caching strategy**:
 2. **Activate** — every cache that is not the current `CACHE_NAME` is deleted, then the worker claims open clients.
 3. **Fetch** — routed as above.
 
-The cache is named `brickmate-v5`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v6`) so clients pick up the new version. Old caches are removed automatically on activation.
+The cache is named `brickmate-v8`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v9`) so clients pick up the new version. Old caches are removed automatically on activation.
 
 ### Verified behaviour
 
@@ -607,7 +600,7 @@ Constants: `UK_BRICK`, `UK_BLOCK`, `BRICK_RATES`, `MORTAR_MIXES`, `SAND_BAG_KG`,
 |----------|---------|
 | `requestOrientationPermission()` | Resolves `true` if motion access is allowed |
 | `startLevel()` / `stopLevel()` | Attach/detach the orientation listener |
-| `calibrateLevel()` | Set the current position as zero |
+| `calibrateLevel()` | Set the current level-vial reading as zero |
 | `toggleVibration(on)` / `toggleAudio(on)` | Feedback when level |
 | `initCamera()` / `stopCamera()` | Camera stream lifecycle |
 | `takePhoto(tag)` | Capture a watermarked JPEG data URL |
@@ -662,7 +655,7 @@ The browser suite serves the app over HTTP on a random port (so the service work
 | **"Storage unavailable — data will not be saved"** | IndexedDB blocked (private browsing, disabled cookies) | Use a normal window; the app still calculates, it just cannot save |
 | **Data disappeared** | Browser site data cleared, app uninstalled, or private browsing | Restore from a backup file. **Export regularly** |
 | **Spirit level stuck at 0.0°** | Sensor permission denied, or the device has no orientation sensor | Check browser permissions. The button reads "Start level" when it is not running |
-| **Level reads oddly** | Device sitting on an uneven surface | Tap **Calibrate** with the phone in the position you want to treat as zero |
+| **Level reads oddly** | Device sitting on an uneven surface | Place the phone's short edge on a known level surface and tap **Calibrate** |
 | **Camera button does nothing** | Permission denied, or the browser requires HTTPS for camera access | Grant permission. Camera access needs a secure context (HTTPS or localhost) |
 | **Weather will not load** | Location denied, offline, or the Open-Meteo request failed | Grant location permission and check connectivity. A cached reading is used when offline |
 | **"Outside tolerance" on the gauge** | The target height needs a joint outside 8–13 mm | Change the target height, or accept a different joint and adjust the course count |

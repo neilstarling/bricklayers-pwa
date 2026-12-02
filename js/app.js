@@ -22,6 +22,10 @@ const GAUGE_TAGS = ['DPC', 'Lintel', 'Cill', 'Opening'];
 let currentPreset = 'half-brick';
 /** Currently selected photo tag */
 let currentTag = 'General';
+/** Photos currently loaded, ordered newest first */
+let galleryPhotos = [];
+let currentGalleryIndex = 0;
+let galleryReturnFocus = null;
 /** Currently selected story-pole course tag */
 let currentGaugeTag = null;
 /** Latest gauge result, kept so course rows can be tagged */
@@ -107,6 +111,7 @@ function initNavigation() {
     // Release the camera when leaving the photos tab
     if (targetId !== 'tab-photos') {
       stopCameraUI();
+      closePhotoViewer();
     }
   }
 
@@ -199,6 +204,21 @@ function renderQuote(q, labourDays, quoteInputs) {
   const presetLabel = (WALL_PRESETS.find(p => p.id === q.preset) || {}).label || q.preset;
   const mixLabel = (window.Calculators.MORTAR_MIXES[q.mortarMix] || {}).label || q.mortarMix;
   const pricing = window.Calculators.calculateQuotePrice(q, labourDays, rateCard);
+  const currency = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value));
+  const materialLines = [
+    { label: 'Bricks', quantity: q.bricks, unit: 'brick', plural: 'bricks', rate: rateCard.brickSell },
+    { label: 'Blocks', quantity: q.blocks, unit: 'block', plural: 'blocks', rate: rateCard.blockSell },
+    { label: 'Cement', quantity: q.cementBags, unit: 'bag', plural: 'bags', rate: rateCard.cementBagSell },
+    { label: 'Sand', quantity: q.sandJumboBags, unit: 'jumbo bag', plural: 'jumbo bags', rate: rateCard.sandBagSell },
+    { label: 'Wall ties', quantity: q.wallTies, unit: 'tie', plural: 'ties', rate: rateCard.tieSell },
+    { label: 'DPC', quantity: q.dpcRolls, unit: 'roll', plural: 'rolls', rate: rateCard.dpcRollSell },
+  ].filter(item => item.quantity > 0);
+  const materialPriceRows = materialLines.map(item => {
+    const lineTotal = item.quantity * Number(item.rate || 0);
+    const quantity = Number(item.quantity).toLocaleString('en-GB');
+    const unit = item.quantity === 1 ? item.unit : item.plural;
+    return `<div class="quote-line"><span class="quote-line-label">${item.label}</span><span class="quote-line-value">${quantity} ${unit} × ${currency(item.rate)} = ${currency(lineTotal)}</span></div>`;
+  }).join('');
 
   const rows = [
     ['Net wall area', `${q.netAreaM2} m²`],
@@ -225,11 +245,9 @@ function renderQuote(q, labourDays, quoteInputs) {
   rows.push(
     ['DPC', `${q.dpcRolls} roll(s) - ${q.dpcRollLength} m`],
     ['Estimated labour', `${labourDays} day(s)`],
-    ['Estimated cost', `£${pricing.netCost.toFixed(2)}`],
-    ['Quote subtotal', `£${pricing.netSell.toFixed(2)}`],
-    ['VAT', `£${pricing.vat.toFixed(2)} (${Number(rateCard.vatPercent).toFixed(1)}%)`],
-    ['Gross quote', `£${pricing.grossSell.toFixed(2)}`],
-    ['Gross profit', `£${pricing.grossProfit.toFixed(2)} (${pricing.margin.toFixed(1)}%)`]
+    ['Estimated cost', currency(pricing.netCost)],
+    ['VAT', `${currency(pricing.vat)} (${Number(rateCard.vatPercent).toFixed(1)}%)`],
+    ['Gross profit', `${currency(pricing.grossProfit)} (${pricing.margin.toFixed(1)}%)`]
   );
 
   output.innerHTML = `
@@ -243,9 +261,22 @@ function renderQuote(q, labourDays, quoteInputs) {
         <span class="quote-line-value">${escapeHtml(String(value))}</span>
       </div>
     `).join('')}
+    <div class="quote-price-section">
+      <div class="quote-price-heading">Materials (selling rates)</div>
+      ${materialPriceRows}
+      <div class="quote-subtotal"><span>Materials subtotal</span><span>${currency(pricing.materialSell)}</span></div>
+    </div>
+    <div class="quote-price-section">
+      <div class="quote-price-heading">Labour (selling rate)</div>
+      <div class="quote-line">
+        <span class="quote-line-label">Bricklaying</span>
+        <span class="quote-line-value">${labourDays} ${labourDays === 1 ? 'day' : 'days'} × ${currency(rateCard.labourDaySell)}/day = ${currency(pricing.labourSell)}</span>
+      </div>
+      <div class="quote-subtotal"><span>Labour subtotal</span><span>${currency(pricing.labourSell)}</span></div>
+    </div>
     <div class="quote-total">
       <span>Quote incl. VAT</span>
-      <span class="quote-line-value">£${pricing.grossSell.toFixed(2)}</span>
+      <span class="quote-line-value">${currency(pricing.grossSell)}</span>
     </div>
     <div class="quote-actions">
       <button type="button" class="btn btn-secondary" id="btn-save-job">${editingJob ? 'Update saved quote' : 'Save as Job'}</button>
@@ -260,8 +291,13 @@ function renderQuote(q, labourDays, quoteInputs) {
   output.classList.remove('hidden');
 
   document.getElementById('btn-save-job')?.addEventListener('click', async () => {
-    const name = editingJob?.name || window.prompt('Job name:', `Brickwork ${new Date().toLocaleDateString('en-GB')}`);
-    if (!name) return;
+    const nameInput = document.getElementById('quote-job-title');
+    const name = nameInput?.value.trim();
+    if (!name) {
+      showToast('Enter a job title before saving', 'error');
+      nameInput?.focus();
+      return;
+    }
     try {
       await window.DB.saveJob({
         ...(editingJob ? { id: editingJob.id, date: editingJob.date, createdAt: editingJob.createdAt } : {}),
@@ -544,6 +580,9 @@ function initPhotoTab() {
   const btnStart = document.getElementById('btn-start-camera');
   const btnTake = document.getElementById('btn-take-photo');
   const video = document.getElementById('camera-view');
+  const noteInput = document.getElementById('photo-note');
+  const viewer = document.getElementById('photo-viewer');
+  const viewerStage = viewer?.querySelector('.photo-viewer-stage');
 
   if (tagGrid) {
     tagGrid.innerHTML = PHOTO_TAGS.map(t => `
@@ -579,15 +618,43 @@ function initPhotoTab() {
       await window.DB.savePhoto({
         data,
         tag: currentTag,
-        note: currentTag,
+        note: noteInput?.value.trim() || '',
         date: new Date().toISOString(),
       });
+      if (noteInput) noteInput.value = '';
       showToast('Photo saved', 'success');
-      loadPhotos();
+      await loadPhotos();
     } catch (e) {
       showToast('Could not save photo', 'error');
     }
   });
+
+  document.getElementById('btn-close-photo-viewer')?.addEventListener('click', closePhotoViewer);
+  document.getElementById('btn-photo-prev')?.addEventListener('click', () => showGalleryPhoto(currentGalleryIndex - 1));
+  document.getElementById('btn-photo-next')?.addEventListener('click', () => showGalleryPhoto(currentGalleryIndex + 1));
+  viewer?.addEventListener('click', (event) => {
+    if (event.target === viewer) closePhotoViewer();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (!viewer || viewer.classList.contains('hidden')) return;
+    if (event.key === 'Escape') closePhotoViewer();
+    if (event.key === 'ArrowLeft') showGalleryPhoto(currentGalleryIndex - 1);
+    if (event.key === 'ArrowRight') showGalleryPhoto(currentGalleryIndex + 1);
+  });
+
+  let touchStartX = null;
+  viewerStage?.addEventListener('touchstart', event => {
+    touchStartX = event.changedTouches[0]?.clientX ?? null;
+  }, { passive: true });
+  viewerStage?.addEventListener('touchend', event => {
+    const endX = event.changedTouches[0]?.clientX;
+    if (touchStartX === null || endX === undefined) return;
+    const distance = endX - touchStartX;
+    if (Math.abs(distance) > 50) {
+      showGalleryPhoto(currentGalleryIndex + (distance < 0 ? 1 : -1));
+    }
+    touchStartX = null;
+  }, { passive: true });
 }
 
 async function loadPhotos() {
@@ -602,20 +669,34 @@ async function loadPhotos() {
   }
 
   if (photos.length === 0) {
+    galleryPhotos = [];
     grid.innerHTML = '<p class="text-muted text-center" style="grid-column:1/-1;">No photos stored yet.</p>';
     return;
   }
 
   // Newest first
   photos.sort((a, b) => new Date(b.date) - new Date(a.date));
+  galleryPhotos = photos;
 
   grid.innerHTML = photos.map(p => `
     <div class="photo-thumb" data-id="${escapeHtml(p.id)}">
-      <img src="${p.data}" alt="${escapeHtml(p.note || 'Site photo')}" />
-      <div class="photo-thumb-label">${escapeHtml(p.note || p.tag || 'Photo')}</div>
+      <button type="button" class="photo-thumb-open" data-open-photo="${escapeHtml(p.id)}" aria-label="View photo ${escapeHtml(p.note || p.tag || '')}">
+        <img src="${p.data}" alt="${escapeHtml(p.note || p.tag || 'Site photo')}" />
+        <span class="photo-thumb-label">${escapeHtml(p.note || p.tag || 'Photo')}<small>${new Date(p.date).toLocaleString('en-GB')}</small></span>
+      </button>
       <button type="button" class="btn btn-danger btn-sm" style="position:absolute;top:4px;right:4px;" data-delete="${escapeHtml(p.id)}">✕</button>
     </div>
   `).join('');
+
+  grid.querySelectorAll('[data-open-photo]').forEach(button => {
+    button.addEventListener('click', () => {
+      galleryReturnFocus = button;
+      currentGalleryIndex = galleryPhotos.findIndex(photo => photo.id === button.getAttribute('data-open-photo'));
+      showGalleryPhoto(currentGalleryIndex);
+      document.getElementById('photo-viewer').classList.remove('hidden');
+      document.getElementById('btn-close-photo-viewer').focus();
+    });
+  });
 
   grid.querySelectorAll('[data-delete]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
@@ -630,6 +711,37 @@ async function loadPhotos() {
       }
     });
   });
+}
+
+function showGalleryPhoto(index) {
+  if (!galleryPhotos.length) return;
+  currentGalleryIndex = Math.max(0, Math.min(index, galleryPhotos.length - 1));
+  const photo = galleryPhotos[currentGalleryIndex];
+  const image = document.getElementById('photo-viewer-image');
+  const count = document.getElementById('photo-viewer-count');
+  const caption = document.getElementById('photo-viewer-caption');
+  const previous = document.getElementById('btn-photo-prev');
+  const next = document.getElementById('btn-photo-next');
+  if (!image || !count || !caption || !previous || !next) return;
+
+  image.src = photo.data;
+  image.alt = photo.note || photo.tag || 'Site photo';
+  count.textContent = `Photo ${currentGalleryIndex + 1} of ${galleryPhotos.length}`;
+  caption.innerHTML = `
+    <strong>${escapeHtml(photo.note || photo.tag || 'Site photo')}</strong>
+    <span>${new Date(photo.date).toLocaleString('en-GB')}${photo.tag ? ` · ${escapeHtml(photo.tag)}` : ''}</span>
+  `;
+  previous.disabled = currentGalleryIndex === 0;
+  next.disabled = currentGalleryIndex === galleryPhotos.length - 1;
+}
+
+function closePhotoViewer() {
+  const viewer = document.getElementById('photo-viewer');
+  if (!viewer) return;
+  viewer.classList.add('hidden');
+  document.getElementById('photo-viewer-image').removeAttribute('src');
+  galleryReturnFocus?.focus();
+  galleryReturnFocus = null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -865,6 +977,7 @@ async function loadJobs() {
         document.getElementById('openings').value = quoteInputs.openingsM2;
         document.getElementById('wastage').value = quoteInputs.wastagePct;
         document.getElementById('mortar-ratio').value = quoteInputs.mortarMix;
+        document.getElementById('quote-job-title').value = job.name;
         currentPreset = quoteInputs.preset;
         document.querySelectorAll('#presets [data-preset]').forEach(presetButton => {
           presetButton.classList.toggle('active', presetButton.getAttribute('data-preset') === currentPreset);

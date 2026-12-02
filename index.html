@@ -93,6 +93,10 @@
             <option value="5:1">5:1 internal</option>
           </select>
         </div>
+        <div class="form-group">
+          <label for="quote-job-title">Job title</label>
+          <input type="text" id="quote-job-title" maxlength="120" placeholder="Optional until you save the quote" />
+        </div>
         <button type="submit" class="btn btn-primary btn-full">Generate Quote</button>
       </form>
 
@@ -102,21 +106,27 @@
     <!-- Tab: Digital Spirit Level & Site Tools -->
     <section id="tab-tools" class="tab-panel" aria-label="Digital Spirit Level and Site Tools">
       <h2 class="card-title">Digital Spirit Level</h2>
-      <p class="form-hint">Device sensors, pitch and roll feedback</p>
+      <p class="form-hint">Separate phone-edge vials for level and plumb</p>
+      <p class="form-hint">Calibrate the level vial on a known level surface.</p>
 
-      <div class="level-display">
-        <div class="level-ring outer"></div>
-        <div class="level-ring middle"></div>
-        <div class="level-ring inner"></div>
-        <div class="level-crosshair-x"></div>
-        <div class="level-crosshair-y"></div>
-        <div class="level-bubble" id="level-bubble"></div>
-      </div>
-
-      <div class="level-readout">
-        <div class="level-value" id="level-value">0.0°</div>
-        <div class="level-sub" id="level-sub">Level</div>
-        <div class="level-fall" id="level-fall">Fall: 0.0 mm/m</div>
+      <div class="spirit-level-pair">
+        <div class="spirit-level-card">
+          <div class="spirit-level-title">Level · short edge</div>
+          <div class="level-vial level-vial-horizontal" role="img" aria-label="Horizontal spirit level">
+            <div class="level-vial-bubble" id="level-bubble"></div>
+          </div>
+          <div class="spirit-level-value" id="level-value">0.0°</div>
+          <div class="level-sub" id="level-sub">Level</div>
+          <div class="level-fall" id="level-fall">Fall: 0.0 mm/m</div>
+        </div>
+        <div class="spirit-level-card">
+          <div class="spirit-level-title">Plumb · long edge</div>
+          <div class="level-vial level-vial-vertical" role="img" aria-label="Vertical spirit level">
+            <div class="level-vial-bubble" id="plumb-bubble"></div>
+          </div>
+          <div class="spirit-level-value" id="plumb-value">0.0°</div>
+          <div class="level-sub" id="plumb-sub">Plumb</div>
+        </div>
       </div>
 
       <div class="flex gap-2">
@@ -177,7 +187,24 @@
       <div class="section-title">Photo tag</div>
       <div class="tag-selector" id="photo-tags"></div>
 
+      <div class="form-group mt-4">
+        <label for="photo-note">Photo notes</label>
+        <textarea id="photo-note" rows="3" placeholder="Add a note about this photo (optional)"></textarea>
+      </div>
+
       <div class="photo-grid mt-4" id="photo-grid"></div>
+      <div id="photo-viewer" class="photo-viewer hidden" role="dialog" aria-modal="true" aria-label="Photo gallery">
+        <div class="photo-viewer-toolbar">
+          <span id="photo-viewer-count"></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-close-photo-viewer" aria-label="Close photo gallery">Close</button>
+        </div>
+        <div class="photo-viewer-stage">
+          <button type="button" class="btn btn-secondary photo-viewer-nav" id="btn-photo-prev" aria-label="Previous photo">‹</button>
+          <img id="photo-viewer-image" alt="" />
+          <button type="button" class="btn btn-secondary photo-viewer-nav" id="btn-photo-next" aria-label="Next photo">›</button>
+        </div>
+        <div id="photo-viewer-caption" class="photo-viewer-caption"></div>
+      </div>
     </section>
 
     <!-- Tab: Active Jobs & Daywork Log -->
@@ -255,7 +282,7 @@
             <li>Choose Half Brick, One Brick or Cavity construction.</li>
             <li>Enter wall length and height in metres, openings in m², and adjust wastage or mortar mix if needed.</li>
             <li>Tap <strong>Generate Quote</strong> to see quantities, labour estimate, costs, selling price, VAT and profit.</li>
-            <li>Use <strong>Save as Job</strong> to store the quote. Open it later from Jobs to revise and update it.</li>
+            <li>Enter a job title and use <strong>Save as Job</strong> to store the quote. Each priced material line shows quantity × selling rate, and labour shows days × daily rate, with separate Materials and Labour subtotals. Open the job later to revise the title or quote inputs and update it.</li>
           </ol>
           <p>Wastage applies to brick and block counts. The material take-off is an estimating aid; check quantities and supplier data before ordering.</p>
         </div>
@@ -271,7 +298,7 @@
       <details class="help-card">
         <summary>Jobs, editing & backups</summary>
         <div class="help-content">
-          <p>Open a saved quote from <strong>Jobs</strong> to reload its inputs. Change the measurements or options, generate the revised quote, then choose <strong>Update saved quote</strong>. Cancel editing to leave the saved job unchanged.</p>
+          <p>Open a saved quote from <strong>Jobs</strong> to reload its inputs. Change the job title, measurements or options, generate the revised quote, then choose <strong>Update saved quote</strong>. Cancel editing to leave the saved job unchanged.</p>
           <p>Use <strong>Export data</strong> for a backup of jobs, photos, daywork and settings. Import replaces the current data, so export a backup first.</p>
         </div>
       </details>
@@ -279,7 +306,7 @@
       <details class="help-card">
         <summary>Spirit level & weather</summary>
         <div class="help-content">
-          <p>Start the spirit level and hold your device against the surface. Calibrate on a known level surface to set the current position as zero. Vibration and sound feedback are optional.</p>
+          <p>Start the spirit level and hold the relevant phone edge against the surface: the short edge vial checks level and the long edge vial checks plumb. Calibrate the level vial on a known level surface. Vibration and sound feedback are optional.</p>
           <p>Refresh local weather when needed. The app warns about frost, rain and high winds. Location is only used for the weather request and is not stored.</p>
           <p>On iOS, press <strong>Start level</strong> to grant motion access when prompted.</p>
         </div>
@@ -295,7 +322,7 @@
       <details class="help-card">
         <summary>Site photos</summary>
         <div class="help-content">
-          <p>Start the camera, choose a tag, then capture. Photos are watermarked with the date, time and tag and stored on this device. Allow camera access when asked; the camera stops when you leave Photos.</p>
+          <p>Start the camera, choose a tag, add an optional note, then capture. Photos and notes are stored on this device; photos are watermarked with the date, time and tag. The gallery shows the newest photos first. Tap a thumbnail to view it full size, then swipe or use the arrows to browse. Allow camera access when asked; the camera stops when you leave Photos.</p>
         </div>
       </details>
 

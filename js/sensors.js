@@ -5,7 +5,7 @@
 
 // --- Spirit Level (DeviceOrientation) ---
 
-let levelCalibration = { beta: 0, gamma: 0 };
+let levelCalibration = { gamma: 0 };
 let lastOrientation = { beta: 0, gamma: 0 };
 let levelActive = false;
 let vibrateEnabled = false;
@@ -49,42 +49,41 @@ function handleOrientation(event) {
  * the level display.
  */
 function applyOrientation(beta, gamma) {
-  const calibratedBeta = beta - levelCalibration.beta;
-  const calibratedGamma = gamma - levelCalibration.gamma;
-  const pitch = Math.abs(calibratedBeta);
-  const roll = Math.abs(calibratedGamma);
-  const fallPerM = Math.tan((pitch * Math.PI) / 180) * 1000;
-  if (vibrateEnabled && pitch < 0.5 && roll < 0.5) {
+  const levelAngle = gamma - levelCalibration.gamma;
+  const betaInHalfTurn = ((beta % 180) + 180) % 180;
+  const plumbAngle = ((betaInHalfTurn - 90 + 90) % 180 + 180) % 180 - 90;
+  const fallPerM = Math.tan((Math.abs(levelAngle) * Math.PI) / 180) * 1000;
+  if (vibrateEnabled && (Math.abs(levelAngle) < 0.5 || Math.abs(plumbAngle) < 0.5)) {
     navigator.vibrate?.(100);
   }
-  if (audioEnabled && pitch < 0.5 && roll < 0.5) {
+  if (audioEnabled && (Math.abs(levelAngle) < 0.5 || Math.abs(plumbAngle) < 0.5)) {
     playBeep();
   }
-  updateLevelUI(pitch, roll, fallPerM, calibratedBeta, calibratedGamma);
+  updateLevelUI(levelAngle, plumbAngle, fallPerM);
 }
 
-function updateLevelUI(pitch, roll, fallPerM, beta, gamma) {
-  const bubble = document.getElementById('level-bubble');
+function updateLevelUI(levelAngle, plumbAngle, fallPerM) {
+  const levelBubble = document.getElementById('level-bubble');
+  const plumbBubble = document.getElementById('plumb-bubble');
   const valueEl = document.getElementById('level-value');
   const subEl = document.getElementById('level-sub');
+  const plumbValueEl = document.getElementById('plumb-value');
+  const plumbSubEl = document.getElementById('plumb-sub');
   const fallEl = document.getElementById('level-fall');
-  if (!bubble) return;
-  const maxOffset = 100;
-  const x = Math.max(-maxOffset, Math.min(maxOffset, gamma * 2));
-  const y = Math.max(-maxOffset, Math.min(maxOffset, -beta * 2));
-  bubble.style.transform = `translate(${x}px, ${y}px)`;
-  const isPlumb = Math.abs(beta) > 85 && Math.abs(beta) < 95;
-  const isHorizontal = pitch < 1 && roll < 1;
+  const maxOffset = 44;
+  const levelOffset = Math.max(-maxOffset, Math.min(maxOffset, -levelAngle * 3));
+  const plumbOffset = Math.max(-maxOffset, Math.min(maxOffset, plumbAngle * 3));
+  if (levelBubble) levelBubble.style.transform = `translateX(${levelOffset}px)`;
+  if (plumbBubble) plumbBubble.style.transform = `translateY(${plumbOffset}px)`;
+
+  const isLevel = Math.abs(levelAngle) < 1;
+  const isPlumb = Math.abs(plumbAngle) < 1;
   if (valueEl) {
-    if (isPlumb) { valueEl.textContent = `${Math.abs(beta).toFixed(1)}°`; }
-    else if (isHorizontal) { valueEl.textContent = `${pitch.toFixed(1)}°`; }
-    else { valueEl.textContent = `${Math.max(pitch, roll).toFixed(1)}°`; }
+    valueEl.textContent = `${Math.abs(levelAngle).toFixed(1)}°`;
   }
-  if (subEl) {
-    if (isPlumb) { subEl.textContent = 'Plumb'; }
-    else if (isHorizontal) { subEl.textContent = 'Level'; }
-    else { subEl.textContent = `Pitch: ${pitch.toFixed(1)}° / Roll: ${roll.toFixed(1)}°`; }
-  }
+  if (subEl) subEl.textContent = isLevel ? 'Level' : 'Out of level';
+  if (plumbValueEl) plumbValueEl.textContent = `${Math.abs(plumbAngle).toFixed(1)}°`;
+  if (plumbSubEl) plumbSubEl.textContent = isPlumb ? 'Plumb' : 'Out of plumb';
   if (fallEl) { fallEl.textContent = `Fall: ${fallPerM.toFixed(1)} mm/m`; }
 }
 
@@ -93,11 +92,9 @@ function updateLevelUI(pitch, roll, fallPerM, beta, gamma) {
  * out by a consistent amount can be brought back to a true reading.
  */
 function calibrateLevel() {
-  levelCalibration = { ...lastOrientation };
-  // Repaint immediately so the bubble centres without waiting for the next
-  // sensor reading.
+  levelCalibration = { gamma: lastOrientation.gamma };
   applyOrientation(lastOrientation.beta, lastOrientation.gamma);
-  showToast('Level calibrated to current position', 'success');
+  showToast('Level vial calibrated to current position', 'success');
 }
 
 function toggleVibration(enabled) {
