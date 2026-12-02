@@ -5,7 +5,7 @@
  *   - Weather API: Network-first with short timeout fallback
  */
 
-const CACHE_NAME = 'brickmate-v10';
+const CACHE_NAME = 'brickmate-v11';
 const STATIC_ASSETS = [
   './',
   './index.html',

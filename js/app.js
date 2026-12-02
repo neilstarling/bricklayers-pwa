@@ -950,8 +950,12 @@ async function loadJobs() {
 
   list.innerHTML = jobs.map(job => {
     const d = job.details || {};
+    const netArea = Number(d.netAreaM2);
+    const areaLabel = d.netAreaM2 == null || d.netAreaM2 === '' || !Number.isFinite(netArea)
+      ? '--'
+      : netArea.toFixed(1);
     const meta = [
-      `${d.netAreaM2 ?? '--'} m²`,
+      `${areaLabel} m²`,
       `${d.bricks ?? '--'} bricks`,
       d.labourDays ? `${d.labourDays} day(s)` : null,
     ].filter(Boolean).join(' - ');

@@ -286,7 +286,7 @@ The camera is released automatically when you leave the tab.
 ### Jobs tab
 
 #### Active Jobs
-Every quote you save appears here with its date, area, brick count and labour days. Tap **Open / edit quote** to revisit it in the quote tab, change its title, measurements or options, then choose **Update saved quote** to save changes to that job. **Cancel editing** exits without changing the saved job. Tap **Delete** to remove one.
+Every quote you save appears here with its date, area (to one decimal place), brick count and labour days. Tap **Open / edit quote** to revisit it in the quote tab, change its title, measurements or options, then choose **Update saved quote** to save changes to that job. **Cancel editing** exits without changing the saved job. Tap **Delete** to remove one.
 
 Quotes saved before original quote inputs were recorded can still be opened; the saved wall area is retained and shown as a 1 m-high wall. Check the dimensions before updating these older quotes.
 
@@ -494,7 +494,7 @@ The service worker (`sw.js`) uses a **route-based caching strategy**:
 2. **Activate** — every cache that is not the current `CACHE_NAME` is deleted, then the worker claims open clients.
 3. **Fetch** — routed as above.
 
-The cache is named `brickmate-v10`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v11`) so clients pick up the new version. Old caches are removed automatically on activation.
+The cache is named `brickmate-v11`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v12`) so clients pick up the new version. Old caches are removed automatically on activation.
 
 ### Verified behaviour
 
