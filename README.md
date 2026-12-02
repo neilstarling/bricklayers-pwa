@@ -74,7 +74,7 @@ It is designed around three realities of the job:
 - Wall construction presets: **Half Brick** (60/m²), **One Brick** (120/m²) and **Cavity** (60/m² bricks + 10/m² blocks + ties)
 - Takes length, height and openings; returns net area, brick and block counts **with wastage applied**, merchant packs, mortar volume, cement bags, sand jumbo bags, wall ties and DPC
 - Three mortar mixes with the correct exposure guidance: **4:1** general/facing, **3:1** severe exposure/below DPC, **5:1** internal
-- Estimated labour in days and hours, calculated from wall area and the standard labour rate
+- Estimated labour in days and hours, calculated from configurable bricklaying and blocklaying rates
 - Save any quote as a job, or print it to PDF (a dedicated print stylesheet is included)
 
 ### Digital spirit level
@@ -102,7 +102,8 @@ It is designed around three realities of the job:
 ### Cost & price settings
 - A sixth bottom-nav tab stores unit cost and customer selling prices locally
 - Material rates cover bricks, blocks, cement bags, sand bags, wall ties and DPC rolls
-- Labour costs and selling rates are entered per day
+- Separate brick and block productivity rates support units per hour/workday or time per 1,000 units
+- Workday length and labour cost/selling rates per workday are configurable
 - Quote output includes estimated cost, selling subtotal, VAT and gross profit
 
 ### Works without a signal
@@ -400,15 +401,16 @@ dpcRolls      = ceil(dpcRollLength / 400)  ← standard 400 m rolls
 
 ### Labour
 
-Three modes are available in `estimateLabourDays()`; the app uses `perM2`.
+Settings let you configure a laying rate separately for bricks and blocks. Choose units per hour, units per workday, hours per 1,000 units or workdays per 1,000 units. The app estimates time from net brick and block counts (wastage is not treated as laying work), adds both times, then converts the total to workdays using the configured workday length.
 
-| Mode | Formula | Meaning |
-|------|---------|---------|
-| `perM2` | `areaM2 × 120 ÷ 60 ÷ 8` | **Default.** 120 minutes of work per m², over 8-hour days |
-| `per1000` | `bricks ÷ 400` | 400 bricks laid per bricklayer per day |
-| `perDay` | `ceil(bricks ÷ 400)` | One labourer per day on site |
+| Rate unit | Hours for quantity `q`, rate `r`, workday `h` |
+|-----------|-----------------------------------------------|
+| Units per hour | `q ÷ r` |
+| Units per workday | `(q ÷ r) × h` |
+| Hours per 1,000 units | `(q ÷ 1,000) × r` |
+| Workdays per 1,000 units | `(q ÷ 1,000) × r × h` |
 
-The result is never less than **0.5 days** and is rounded to one decimal place.
+Defaults are 240 bricks and 100 blocks per 8-hour workday; adjust them to suit your crew. The result is never less than **0.5 workdays** and is rounded to one decimal place. The calculator also retains its `perM2`, `per1000` and `perDay` modes for other callers.
 
 ### Story pole / gauge
 
@@ -492,7 +494,7 @@ The service worker (`sw.js`) uses a **route-based caching strategy**:
 2. **Activate** — every cache that is not the current `CACHE_NAME` is deleted, then the worker claims open clients.
 3. **Fetch** — routed as above.
 
-The cache is named `brickmate-v9`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v10`) so clients pick up the new version. Old caches are removed automatically on activation.
+The cache is named `brickmate-v10`. **When you change any file, bump `CACHE_NAME`** in `sw.js` (e.g. to `brickmate-v11`) so clients pick up the new version. Old caches are removed automatically on activation.
 
 ### Verified behaviour
 
@@ -576,7 +578,7 @@ if (typeof module !== 'undefined' && module.exports) {
 | `calculateQuote({ lengthM, heightM, openingsM2, wastagePct, mortarMix, preset })` | Full material take-off |
 | `calculateGauge({ targetHeightMm, brickHeightMm, jointThicknessMm })` | Courses, adjusted joint, course-by-course list |
 | `calculateArch({ spanMm, riseMm, jointThicknessMm })` | Radius, arc lengths, voussoir count |
-| `estimateLabourDays({ bricks, areaM2, labourMode })` | Days, as a number |
+| `estimateLabourDays({ bricks, blocks, labourMode, brickProductivityRate, brickProductivityUnit, blockProductivityRate, blockProductivityUnit, hoursPerDay })` | Estimated workdays, rounded to one decimal |
 | `calculateWallArea(lengthM, heightM, openingsM2)` | Net area in m² |
 | `getBrickCount(areaM2, preset)` / `getBlockCount(areaM2, preset)` | Counts before wastage |
 | `roundUp(value)` | Ceiling, tolerant of floating-point noise |
@@ -618,7 +620,7 @@ Constants: `UK_BRICK`, `UK_BLOCK`, `BRICK_RATES`, `MORTAR_MIXES`, `SAND_BAG_KG`,
 
 ### Changing the assumptions
 
-Everything adjustable lives in the constants block at the top of `js/calculators.js`. Change `BRICK_RATES` for different brick densities, `MORTAR_MIXES` to add a mix, `MINUTES_PER_M2` / `BRICKS_PER_DAY` for your own labour productivity, or `WALL_TIES_PER_M2` for local practice. Update the [Calculation reference](#calculation-reference) table above to match.
+Material prices and brick/block laying productivity are editable in the Settings tab. Constants at the top of `js/calculators.js` define calculation defaults such as `BRICK_RATES`, `MORTAR_MIXES` and `WALL_TIES_PER_M2`; update the [Calculation reference](#calculation-reference) when changing those assumptions.
 
 ---
 
@@ -667,7 +669,6 @@ The browser suite serves the app over HTTP on a random port (so the service work
 ## Known limitations
 
 - **Estimates only.** Figures use standard rules of thumb, not a full take-off. They exclude openings' specific lintel/arch requirements, cuts and wastage, and site-specific labour constraints.
-- **No rate pricing.** The app calculates materials and labour days, but does not price a job. The `settings` store and `rateCard` key are ready for a pricing layer.
 - **The arch calculator is not yet exposed** in the UI — it is available through the API only.
 - **Photos are stored uncompressed** as data URLs, so heavy photo use will hit the browser's storage quota.
 - **Single device.** There is no sync. Moving data between devices means exporting and importing a backup file.
@@ -691,7 +692,6 @@ The browser suite serves the app over HTTP on a random port (so the service work
 
 Ideas, in rough priority order:
 
-- [ ] **Pricing layer** — rate card per material plus labour rate, producing a £ cost and margin on the quote
 - [ ] **Arch calculator tab** — expose `calculateArch()` in the UI
 - [ ] **Bond reference** — stretcher, Flemish and English bond diagrams (the CSS for this already exists)
 - [ ] **Material checklist** — tick off deliveries against a job (the CSS for this also exists)

@@ -140,6 +140,55 @@ t('labour never below half a day', () =>
   C.estimateLabourDays({ areaM2: 0, labourMode: 'perM2' }) === 0.5);
 t('labour defaults to perM2', () =>
   C.estimateLabourDays({ areaM2: 21 }) === 5.3);
+t('productivity mode uses brick rate and workday length', () =>
+  C.estimateLabourDays({
+    bricks: 1260,
+    blocks: 0,
+    labourMode: 'productivity',
+    brickProductivityRate: 240,
+    brickProductivityUnit: 'unitsPerWorkday',
+    blockProductivityRate: 100,
+    blockProductivityUnit: 'unitsPerWorkday',
+    hoursPerDay: 8,
+  }) === 5.3);
+t('productivity mode combines time-per-1000 bricks and blocks-per-hour', () =>
+  C.estimateLabourDays({
+    bricks: 1000,
+    blocks: 50,
+    labourMode: 'productivity',
+    brickProductivityRate: 2,
+    brickProductivityUnit: 'hoursPer1000',
+    blockProductivityRate: 10,
+    blockProductivityUnit: 'unitsPerHour',
+    hoursPerDay: 8,
+  }) === 0.9);
+t('productivity mode accepts workdays per 1000 units', () =>
+  C.estimateLabourDays({
+    bricks: 500,
+    blocks: 0,
+    labourMode: 'productivity',
+    brickProductivityRate: 1.5,
+    brickProductivityUnit: 'workdaysPer1000',
+    blockProductivityRate: 100,
+    blockProductivityUnit: 'unitsPerWorkday',
+    hoursPerDay: 10,
+  }) === 0.8);
+const cavityLabourQuote = C.calculateQuote({
+  lengthM: 10, heightM: 2.1, preset: 'cavity', wastagePct: 7.5,
+});
+t('cavity quote retains net blocks for labour estimates', () =>
+  cavityLabourQuote.netBlocks === 210);
+t('cavity productivity estimate includes brick and block work', () =>
+  C.estimateLabourDays({
+    bricks: cavityLabourQuote.netBricks,
+    blocks: cavityLabourQuote.netBlocks,
+    labourMode: 'productivity',
+    brickProductivityRate: 20,
+    brickProductivityUnit: 'hoursPer1000',
+    blockProductivityRate: 10,
+    blockProductivityUnit: 'unitsPerHour',
+    hoursPerDay: 8,
+  }) === 5.8);
 
 // --- Gauge ---------------------------------------------------------------
 const G = C.calculateGauge({ targetHeightMm: 2250 });

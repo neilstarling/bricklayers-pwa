@@ -40,6 +40,9 @@ const DEFAULT_RATE_CARD = {
   sandBagCost: 35.00, sandBagSell: 55.00,
   tieCost: 0.15, tieSell: 0.35,
   dpcRollCost: 45.00, dpcRollSell: 65.00,
+  brickProductivityRate: 240, brickProductivityUnit: 'unitsPerWorkday',
+  blockProductivityRate: 100, blockProductivityUnit: 'unitsPerWorkday',
+  workdayHours: 8,
   labourDayCost: 180.00, labourDaySell: 260.00,
   vatPercent: 20,
 };
@@ -187,13 +190,22 @@ function initQuoteTab() {
     };
     const quote = window.Calculators.calculateQuote(quoteInputs);
 
-    const labourDays = window.Calculators.estimateLabourDays({
-      bricks: quote.bricks,
-      areaM2: quote.wallArea,
-      labourMode: 'perM2',
-    });
+    const labourDays = estimateQuoteLabour(quote);
 
     renderQuote(quote, labourDays, quoteInputs);
+  });
+}
+
+function estimateQuoteLabour(quote) {
+  return window.Calculators.estimateLabourDays({
+    bricks: quote.netBricks,
+    blocks: quote.netBlocks,
+    labourMode: 'productivity',
+    brickProductivityRate: Number(rateCard.brickProductivityRate),
+    brickProductivityUnit: rateCard.brickProductivityUnit,
+    blockProductivityRate: Number(rateCard.blockProductivityRate),
+    blockProductivityUnit: rateCard.blockProductivityUnit,
+    hoursPerDay: Number(rateCard.workdayHours),
   });
 }
 
@@ -207,7 +219,7 @@ function renderQuote(q, labourDays, quoteInputs) {
   const currency = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(value));
   const roundDownOneDecimal = value => (Math.floor(Number(value) * 10 + Number.EPSILON) / 10).toFixed(1);
   const wholeDays = Math.floor(labourDays);
-  const hours = Math.round((labourDays - wholeDays) * window.Calculators.HOURS_PER_DAY * 10) / 10;
+  const hours = Math.round((labourDays - wholeDays) * Number(rateCard.workdayHours) * 10) / 10;
   const labourEstimate = [
     wholeDays ? `${wholeDays} ${wholeDays === 1 ? 'day' : 'days'}` : '',
     hours ? `${hours.toFixed(hours % 1 === 0 ? 0 : 1)} ${hours === 1 ? 'hour' : 'hours'}` : '',
@@ -862,17 +874,22 @@ async function initSettingsTab() {
       sandBagCost: 'rate-sand-cost', sandBagSell: 'rate-sand-sell',
       tieCost: 'rate-tie-cost', tieSell: 'rate-tie-sell',
       dpcRollCost: 'rate-dpc-cost', dpcRollSell: 'rate-dpc-sell',
+      brickProductivityRate: 'brick-productivity-rate',
+      blockProductivityRate: 'block-productivity-rate',
+      workdayHours: 'workday-hours',
       labourDayCost: 'rate-labour-cost', labourDaySell: 'rate-labour-sell',
       vatPercent: 'rate-vat',
     };
     for (const [key, id] of Object.entries(fields)) {
       next[key] = parseFloat(document.getElementById(id).value);
     }
+    next.brickProductivityUnit = document.getElementById('brick-productivity-unit').value;
+    next.blockProductivityUnit = document.getElementById('block-productivity-unit').value;
 
     try {
       await window.DB.setSetting('rateCard', next);
       rateCard = next;
-      showToast('Cost and price settings saved', 'success');
+      showToast('Settings saved', 'success');
     } catch (e) {
       showToast('Could not save settings', 'error');
     }
@@ -884,7 +901,7 @@ async function initSettingsTab() {
       await window.DB.setSetting('rateCard', { ...DEFAULT_RATE_CARD });
       rateCard = { ...DEFAULT_RATE_CARD };
       populateSettingsForm();
-      showToast('Rate card reset', 'success');
+      showToast('Settings reset to defaults', 'success');
     } catch (e) {
       showToast('Could not reset settings', 'error');
     }
@@ -899,6 +916,9 @@ function populateSettingsForm() {
     sandBagCost: 'rate-sand-cost', sandBagSell: 'rate-sand-sell',
     tieCost: 'rate-tie-cost', tieSell: 'rate-tie-sell',
     dpcRollCost: 'rate-dpc-cost', dpcRollSell: 'rate-dpc-sell',
+    brickProductivityRate: 'brick-productivity-rate',
+    blockProductivityRate: 'block-productivity-rate',
+    workdayHours: 'workday-hours',
     labourDayCost: 'rate-labour-cost', labourDaySell: 'rate-labour-sell',
     vatPercent: 'rate-vat',
   };
@@ -906,6 +926,8 @@ function populateSettingsForm() {
     const input = document.getElementById(id);
     if (input) input.value = Number(rateCard[key] ?? 0).toFixed(key === 'vatPercent' ? 1 : 2);
   }
+  document.getElementById('brick-productivity-unit').value = rateCard.brickProductivityUnit;
+  document.getElementById('block-productivity-unit').value = rateCard.blockProductivityUnit;
 }
 
 async function loadJobs() {
@@ -991,11 +1013,7 @@ async function loadJobs() {
         });
 
         const quote = window.Calculators.calculateQuote(quoteInputs);
-        const labourDays = window.Calculators.estimateLabourDays({
-          bricks: quote.bricks,
-          areaM2: quote.wallArea,
-          labourMode: 'perM2',
-        });
+        const labourDays = estimateQuoteLabour(quote);
         renderQuote(quote, labourDays, quoteInputs);
         document.querySelector('.nav-tab[data-tab="tab-quote"]')?.click();
         document.getElementById('quote-output').scrollIntoView({ behavior: 'smooth', block: 'start' });

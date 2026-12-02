@@ -162,6 +162,7 @@ function calculateQuote({ lengthM, heightM, openingsM2 = 0, wastagePct = 7.5, mo
     bricks,
     netBricks,
     blocks,
+    netBlocks,
     packs,
     mortarMix,
     mortarVolumeM3,
@@ -273,11 +274,53 @@ function calculateArch({ spanMm, riseMm, jointThicknessMm = 10 }) {
 
 /**
  * Estimate days on site.
- * labourMode: 'per1000' (bricks per day), 'perM2' (minutes per m2), 'perDay' (fixed day rate)
+ * labourMode: 'productivity' (configurable brick/block rates), 'per1000',
+ * 'perM2', or 'perDay'.
  */
-function estimateLabourDays({ bricks = 0, areaM2 = 0, labourMode = 'perM2', labourRatePer1000 = BRICKS_PER_DAY, labourRatePerM2 = MINUTES_PER_M2, dayRate = HOURS_PER_DAY }) {
+function estimateLabourDays({
+  bricks = 0,
+  blocks = 0,
+  areaM2 = 0,
+  labourMode = 'perM2',
+  labourRatePer1000 = BRICKS_PER_DAY,
+  labourRatePerM2 = MINUTES_PER_M2,
+  dayRate = HOURS_PER_DAY,
+  brickProductivityRate = 240,
+  brickProductivityUnit = 'unitsPerWorkday',
+  blockProductivityRate = 100,
+  blockProductivityUnit = 'unitsPerWorkday',
+  hoursPerDay = HOURS_PER_DAY,
+}) {
   let days;
-  if (labourMode === 'per1000') {
+  if (labourMode === 'productivity') {
+    if (!Number.isFinite(hoursPerDay) || hoursPerDay <= 0) {
+      throw new RangeError('hoursPerDay must be greater than zero');
+    }
+
+    const hoursFor = (quantity, rate, unit) => {
+      if (!Number.isFinite(rate) || rate <= 0) {
+        throw new RangeError('Labour productivity rates must be greater than zero');
+      }
+
+      switch (unit) {
+        case 'unitsPerHour':
+          return quantity / rate;
+        case 'unitsPerWorkday':
+          return (quantity / rate) * hoursPerDay;
+        case 'hoursPer1000':
+          return (quantity / 1000) * rate;
+        case 'workdaysPer1000':
+          return (quantity / 1000) * rate * hoursPerDay;
+        default:
+          throw new RangeError(`Unsupported labour productivity unit: ${unit}`);
+      }
+    };
+
+    const totalHours =
+      hoursFor(bricks, brickProductivityRate, brickProductivityUnit) +
+      hoursFor(blocks, blockProductivityRate, blockProductivityUnit);
+    days = totalHours / hoursPerDay;
+  } else if (labourMode === 'per1000') {
     // Bricks laid per day
     days = bricks / labourRatePer1000;
   } else if (labourMode === 'perM2') {

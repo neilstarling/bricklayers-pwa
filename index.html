@@ -238,8 +238,8 @@
     </section>
 
     <!-- Tab: Price and cost settings -->
-    <section id="tab-settings" class="tab-panel" aria-label="Cost and Price Settings">
-      <h2 class="card-title">Cost & Prices</h2>
+    <section id="tab-settings" class="tab-panel" aria-label="Cost, Price and Labour Settings">
+      <h2 class="card-title">Costs, Prices & Productivity</h2>
       <p class="form-hint">Set unit costs and customer selling prices. Saved jobs keep the quote values.</p>
 
       <form id="settings-form" novalidate>
@@ -252,6 +252,45 @@
           <label class="rate-row"><span>Sand bag</span><input type="number" id="rate-sand-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-sand-sell" min="0" step="0.01" inputmode="decimal"></label>
           <label class="rate-row"><span>Wall tie</span><input type="number" id="rate-tie-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-tie-sell" min="0" step="0.01" inputmode="decimal"></label>
           <label class="rate-row"><span>DPC roll</span><input type="number" id="rate-dpc-cost" min="0" step="0.01" inputmode="decimal"><input type="number" id="rate-dpc-sell" min="0" step="0.01" inputmode="decimal"></label>
+        </div>
+
+        <div class="section-title">Labour productivity</div>
+        <p class="form-hint">Set separate laying rates for bricks and blocks. Quotes combine net quantities and convert the total using your workday length. Labour prices below remain per workday.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="brick-productivity-rate">Bricklaying rate</label>
+            <input type="number" id="brick-productivity-rate" min="0.01" step="0.01" inputmode="decimal" required>
+          </div>
+          <div class="form-group">
+            <label for="brick-productivity-unit">Brick rate units</label>
+            <select id="brick-productivity-unit">
+              <option value="unitsPerHour">Bricks per hour</option>
+              <option value="unitsPerWorkday">Bricks per workday</option>
+              <option value="hoursPer1000">Hours per 1,000 bricks</option>
+              <option value="workdaysPer1000">Workdays per 1,000 bricks</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="block-productivity-rate">Blocklaying rate</label>
+            <input type="number" id="block-productivity-rate" min="0.01" step="0.01" inputmode="decimal" required>
+          </div>
+          <div class="form-group">
+            <label for="block-productivity-unit">Block rate units</label>
+            <select id="block-productivity-unit">
+              <option value="unitsPerHour">Blocks per hour</option>
+              <option value="unitsPerWorkday">Blocks per workday</option>
+              <option value="hoursPer1000">Hours per 1,000 blocks</option>
+              <option value="workdaysPer1000">Workdays per 1,000 blocks</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="workday-hours">Hours per workday</label>
+            <input type="number" id="workday-hours" min="1" max="24" step="0.5" inputmode="decimal" required>
+          </div>
         </div>
 
         <div class="section-title">Labour & tax</div>
@@ -291,7 +330,7 @@
       <details class="help-card">
         <summary>Cost & price settings</summary>
         <div class="help-content">
-          <p>In <strong>Settings</strong>, enter your unit cost and selling price for bricks, blocks, cement, sand, wall ties and DPC rolls. Enter labour rates per day and your VAT rate, then save. New quotes use these values; saved quotes retain their calculated figures until updated.</p>
+          <p>In <strong>Settings</strong>, enter material costs and selling prices, then set separate bricklaying and blocklaying productivity rates. Choose units per hour, units per workday, hours per 1,000 units or workdays per 1,000 units. Set your workday length and labour cost/selling rate per workday; quote estimates combine net brick and block quantities, excluding wastage. Starter rates are examples, so adjust them to suit your crew. Save your VAT rate and other settings there too. Generate a new quote after changing settings; saved jobs only change when you update them.</p>
         </div>
       </details>
 
